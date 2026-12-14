@@ -3,1866 +3,1541 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>ハードウェア・合体パズル！（入力装置・出力装置 全12種） - 中学校 技術科Web学習ゲーム</title>
+    <title>情報機器のしくみと活用 - 中学校 技術科Web教材</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Font Awesome 6 -->
+    <!-- Font Awesome 6.4.0 アイコン -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Matter.js 0.19.0 (物理演算エンジン) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
-    <!-- Canvas Confetti -->
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
 
         body {
             font-family: 'Noto Sans JP', sans-serif;
-            background-color: #f1f5f9;
+            background-color: #f8fafc;
             color: #0f172a;
             user-select: none;
             -webkit-user-select: none;
-            touch-action: manipulation;
             overflow-x: hidden;
+            line-height: 1.7;
+            touch-action: manipulation;
         }
 
-        /* フィールドコンテナ（幅380px・高さ500px、スマホでは幅に合わせて縮小） */
-        .field-container {
-            width: 100%;
-            max-width: 380px;
+        input[type="text"], textarea {
+            user-select: text;
+            -webkit-user-select: text;
         }
 
-        #game-canvas-wrapper {
-            position: relative;
-            width: 100%;
-            aspect-ratio: 380 / 500;
-            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-            border: 4px solid #334155;
-            border-top: none;
-            border-radius: 0 0 20px 20px;
-            box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.18);
-            overflow: hidden;
-            touch-action: none;
-            transition: box-shadow 0.25s ease;
+        ruby rt {
+            font-size: 0.65em;
+            color: #2563eb;
+            font-weight: 700;
         }
 
-        #game-canvas-wrapper canvas {
-            width: 100% !important;
-            height: 100% !important;
-            display: block;
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #2563eb; }
+
+        .slide-container { transition: opacity 0.25s ease-in-out, transform 0.25s ease-in-out; }
+        .slide-active { opacity: 1; transform: translateY(0); }
+
+        @keyframes quizFadeIn {
+            from { opacity: 0; transform: translateX(16px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .quiz-enter {
+            animation: quizFadeIn 0.3s ease-out forwards;
         }
 
-        /* デッドライン（上部赤点線：500px中の76px = 15.2%） */
-        .dead-line {
-            position: absolute;
-            top: 15.2%;
-            left: 0;
-            width: 100%;
-            border-top: 2.5px dashed #ef4444;
-            pointer-events: none;
-            z-index: 10;
-            transition: border-color 0.2s ease;
+        .card-interactive { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); touch-action: manipulation; }
+        .card-interactive:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -4px rgba(37, 99, 235, 0.16); }
+        .card-interactive:active { transform: scale(0.98); }
+
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.6; transform: scale(0.96); }
+            50% { opacity: 1; transform: scale(1.06); }
         }
-        .dead-line-label {
-            position: absolute;
-            top: calc(15.2% - 20px);
-            right: 8px;
-            font-size: 10px;
-            font-weight: 900;
-            color: #dc2626;
-            background: rgba(254, 226, 226, 0.94);
-            padding: 1px 6px;
-            border-radius: 6px;
-            pointer-events: none;
-            z-index: 10;
+        .animate-glow { transform-box: fill-box; transform-origin: center; animation: pulse-glow 1.8s infinite ease-in-out; }
+
+        @keyframes float-slow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float { animation: float-slow 3s infinite ease-in-out; }
+
+        @keyframes flow-dash {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 8 4;
+            animation: flow-dash 0.8s linear infinite;
         }
 
-        /* デッドライン接近時の警告点滅＆危険ゲージ */
-        .danger-zone-glow {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 20%;
-            background: linear-gradient(180deg, rgba(239, 68, 68, 0.36) 0%, rgba(239, 68, 68, 0) 100%);
-            pointer-events: none;
-            z-index: 9;
-            opacity: 0;
-            transition: opacity 0.2s ease;
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
         }
-        .is-danger .danger-zone-glow {
-            opacity: 1;
-            animation: pulse-danger 0.48s infinite alternate;
-        }
-        .is-danger .dead-line {
-            border-top-width: 3.5px;
-            border-color: #dc2626;
+        .animate-spin-blade {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: spin-slow 4s linear infinite;
         }
 
-        .danger-meter-bar {
-            position: absolute;
-            top: 0;
-            left: 0;
-            height: 4px;
-            width: 0%;
-            background: linear-gradient(90deg, #f59e0b, #ef4444);
-            z-index: 15;
-            transition: width 0.08s linear;
+        @keyframes wave-ripple {
+            0% { transform: scale(0.75); opacity: 0.9; }
+            100% { transform: scale(1.55); opacity: 0; }
+        }
+        .animate-ripple {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: wave-ripple 1.4s infinite ease-out;
         }
 
-        @keyframes pulse-danger {
-            0% { opacity: 0.28; }
-            100% { opacity: 0.96; }
+        input[type="range"] { height: 14px; touch-action: none; }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #2563eb;
+            cursor: pointer;
+            border: 3px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.35);
         }
 
-        @keyframes pop-badge {
-            0% { transform: scale(0.92); }
-            50% { transform: scale(1.04); }
-            100% { transform: scale(1); }
-        }
-        .animate-pop {
-            animation: pop-badge 0.35s ease-out;
-        }
-
-        @keyframes rank-celebrate {
-            0% { transform: scale(0.92); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
-            50% { transform: scale(1.03); box-shadow: 0 0 24px 6px rgba(245, 158, 11, 0.45); }
-            100% { transform: scale(1); box-shadow: 0 4px 12px rgba(245, 158, 11, 0.15); }
-        }
-        .animate-rank-up {
-            animation: rank-celebrate 0.65s ease-out;
-        }
-
-        /* 図鑑スクロールバー */
-        .custom-scrollbar::-webkit-scrollbar {
-            width: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-            background: #f1f5f9;
-            border-radius: 9999px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 9999px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
+        button, select, a { touch-action: manipulation; }
     </style>
 </head>
-<body class="min-h-screen flex flex-col justify-between bg-slate-100">
+<body class="min-h-screen flex flex-col justify-between relative bg-slate-50 text-slate-900">
 
-    <!-- ==================== ヘッダー ==================== -->
-    <header class="bg-white border-b border-slate-200 px-4 pt-1 pb-2.5 shadow-sm sticky top-0 z-30">
-        <div class="max-w-6xl mx-auto flex justify-end">
-            <span class="text-[11px] tracking-wider text-slate-400/75 font-medium select-none">© t-suzuki</span>
+    <!-- ==================== 固定ヘッダー ==================== -->
+    <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-40 px-4 pt-1 pb-2.5 shadow-sm">
+        <div class="max-w-7xl mx-auto flex justify-end">
+            <span class="text-[11px] tracking-wider text-slate-400/70 font-medium select-none">© t-suzuki</span>
         </div>
-        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-3">
-                <div class="bg-blue-600 text-white p-2.5 rounded-xl shadow-sm">
-                    <i class="fa-solid fa-computer-mouse text-xl"></i>
+
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 text-white p-2.5 rounded-xl shadow-sm flex items-center justify-center">
+                    <i class="fa-solid fa-computer text-xl"></i>
                 </div>
                 <div>
-                    <h1 class="text-lg sm:text-2xl font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-1.5">
-                        ハードウェア・合体パズル！
-                        <span class="text-xs bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full font-bold">技術科ミニゲーム</span>
-                        <span class="text-xs bg-blue-100 text-blue-800 border border-blue-300 px-2.5 py-0.5 rounded-full font-black">入力・出力 全12種</span>
+                    <h1 class="text-lg sm:text-xl md:text-2xl font-black tracking-tight text-slate-900 flex items-center gap-2">
+                        <span><ruby>情報機器<rt>じょうほうきき</rt></ruby>のしくみと<ruby>活用<rt>かつよう</rt></ruby></span>
+                        <span class="text-xs bg-blue-100 text-blue-800 border border-blue-200 px-2.5 py-0.5 rounded-full font-bold hidden sm:inline-block">中学校 技術科Web教材</span>
                     </h1>
-                    <p class="text-xs text-slate-600 font-bold hidden sm:block">入力装置と出力装置を進化させて仕組みを学ぼう！目指せ「伝説の入出力ゴッド」！</p>
                 </div>
             </div>
 
-            <div class="flex items-center gap-2">
-                <!-- 音声切替ボタン（初期状態は必ずOFF） -->
-                <button type="button" id="sound-toggle-btn" onclick="toggleSound()" class="bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 text-slate-600 font-bold px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 transition" aria-label="音声の切り替え">
-                    <span id="sound-text">🔇 音声OFF</span>
-                </button>
-                <button type="button" onclick="openHelpModal()" class="bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 text-slate-800 font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 transition">
-                    <i class="fa-solid fa-circle-question text-blue-600"></i> 遊び方
-                </button>
-                <button type="button" onclick="resetGame()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-black px-4 py-2 rounded-xl text-xs sm:text-sm shadow flex items-center gap-1.5 transition">
-                    <i class="fa-solid fa-rotate-right"></i> 最初から
+            <div class="flex items-center space-x-2 sm:space-x-3">
+                <div class="relative">
+                    <select id="slide-select" aria-label="スライド目次" class="bg-slate-100 border-2 border-slate-300 text-sm md:text-base font-bold rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-sm max-w-[200px] sm:max-w-none">
+                        <option value="0">1. タイトル ＆ 今日の学習</option>
+                        <option value="1">2. 【学ぶ意味】なぜ「情報の技術」を学ぶのか？</option>
+                        <option value="2">3. 【授業の目標】今日の目標と学習の3本柱</option>
+                        <option value="3">4. 【全体像】ハードウェアとソフトウェア</option>
+                        <option value="4">5. 【ハード①】司令塔「CPU」の役割</option>
+                        <option value="5">6. 【ハード②】入力装置と出力装置</option>
+                        <option value="6">7. 【ソフト】基本ソフト(OS)とアプリ</option>
+                        <option value="7">8. 【データ比較】身の回りの機器とOS</option>
+                        <option value="8">9. 【体験ラボ①】入力→CPU→出力フロー</option>
+                        <option value="9">10. 【体験ラボ②】PC性能＆快適度シミュレーター</option>
+                        <option value="10">11. 【理解度チェック】今日の4択クイズ！</option>
+                        <option value="11">12. 【まとめ】定着チェック ＆ 次の学習へ</option>
+                    </select>
+                </div>
+
+                <button id="fullscreen-btn" title="全画面表示の切替" class="bg-slate-100 hover:bg-slate-200 active:bg-slate-300 px-3.5 py-2.5 rounded-xl border-2 border-slate-300 text-slate-700 font-bold transition flex items-center gap-1.5">
+                    <i id="fullscreen-icon" class="fa-solid fa-expand text-base"></i>
+                    <span class="text-xs hidden md:inline">全画面</span>
                 </button>
             </div>
         </div>
     </header>
 
-    <!-- ==================== メインゲーム画面（3カラム構成） ==================== -->
-    <main class="flex-grow max-w-6xl w-full mx-auto px-3 py-4 grid lg:grid-cols-12 gap-4 items-start">
+    <!-- ==================== メインコンテンツ領域 (全12スライド) ==================== -->
+    <main id="main-area" class="flex-grow max-w-6xl w-full mx-auto px-4 py-5 flex flex-col justify-center">
 
-        <!-- 左カラム：スコア・称号・進化ルート（3列） -->
-        <div class="lg:col-span-3 flex flex-col gap-3 order-2 lg:order-1">
-            <!-- スコア＆ベストスコア＆コンボ -->
-            <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 shadow-sm space-y-2">
-                <div class="flex justify-between items-center">
-                    <span class="text-xs font-black text-slate-500">SCORE（スコア）</span>
-                    <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                        BEST: <span id="best-score-val">0</span>
-                    </span>
-                </div>
-                <div id="score-val" class="text-3xl font-black text-blue-600 tracking-tight">0</div>
-                <div class="text-xs font-bold text-slate-600 flex items-center justify-between pt-1.5 border-t border-slate-100">
-                    <span>合体回数: <strong id="merge-count-val" class="text-slate-900">0</strong> 回</span>
-                    <span id="combo-badge" class="hidden bg-gradient-to-r from-rose-500 to-orange-500 text-white px-2.5 py-0.5 rounded-full text-[11px] font-black shadow-xs">
-                        2 COMBO (x1.2)
-                    </span>
-                </div>
-            </div>
-
-            <!-- 高難易度・全11段階称号カード -->
-            <div id="title-card" class="bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl p-4 border-2 border-amber-300 shadow-sm space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-black text-amber-800 flex items-center gap-1.5">
-                        <i class="fa-solid fa-crown text-amber-500"></i> 現在の称号ランク
-                    </span>
-                    <span id="rank-step-badge" class="text-[11px] font-black bg-amber-200/90 text-amber-950 px-2 py-0.5 rounded-full">
-                        Rank 1 / 11
-                    </span>
+        <!-- ===== SLIDE 01 / 12 ===== -->
+        <section id="slide-0" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-6">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 01 / 12</span>
+                    <span class="bg-blue-50 text-blue-700 border border-blue-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">オリエンテーション</span>
                 </div>
 
-                <div id="current-title-text" class="text-base sm:text-lg font-black text-amber-950 leading-snug">
-                    🌱 見習いオペレーター
-                </div>
-
-                <!-- 次の称号への条件リスト＆進捗バー -->
-                <div id="next-rank-box" class="bg-white/90 rounded-xl p-2.5 border border-amber-200 space-y-1.5">
-                    <div class="text-[11px] font-black text-amber-900 flex items-center justify-between gap-1">
-                        <span class="shrink-0">次の称号:</span>
-                        <span id="next-title-name" class="text-blue-700 truncate">🔌 配線チャレンジャー</span>
-                    </div>
-
-                    <div id="rank-conditions-list" class="space-y-1 text-[11px] font-bold">
-                        <!-- JSで動的生成 -->
-                    </div>
-
-                    <div class="pt-1">
-                        <div class="flex justify-between text-[10px] font-black text-slate-500 mb-0.5">
-                            <span>昇格達成度</span>
-                            <span id="rank-progress-pct">0%</span>
+                <div class="grid md:grid-cols-5 gap-6 items-center py-2">
+                    <div class="md:col-span-3 space-y-3 text-center md:text-left">
+                        <div class="inline-block bg-blue-100 text-blue-900 border border-blue-300 text-xs md:text-sm font-bold px-3.5 py-1 rounded-full">
+                            D <ruby>情報<rt>じょうほう</rt></ruby>の技術（<ruby>情報機器<rt>じょうほうきき</rt></ruby>の<ruby>基礎<rt>きそ</rt></ruby>）
                         </div>
-                        <div class="w-full h-2 bg-amber-100 rounded-full overflow-hidden border border-amber-200">
-                            <div id="rank-progress-bar" class="h-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-300" style="width: 0%;"></div>
+                        <h2 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight leading-tight">
+                            <ruby>情報機器<rt>じょうほうきき</rt></ruby>のしくみを知り、<br class="hidden sm:inline"><ruby>賢<rt>かしこ</rt></ruby>く<ruby>活用<rt>かつよう</rt></ruby>しよう！
+                        </h2>
+                        <p class="text-slate-700 text-base md:text-lg font-medium">
+                            これから始まる「<ruby>情報<rt>じょうほう</rt></ruby>の技術」を学ぶ意味と、パソコンやスマホが動くしくみを<ruby>体験<rt>たいけん</rt></ruby>しながら<ruby>学<rt>まな</rt></ruby>ぼう！
+                        </p>
+                    </div>
+
+                    <div class="md:col-span-2 flex justify-center">
+                        <div class="bg-gradient-to-br from-blue-50 via-sky-50 to-emerald-50 border-2 border-blue-300 rounded-2xl p-4 w-full max-w-xs flex flex-col items-center shadow-inner">
+                            <svg viewBox="0 0 260 155" class="w-full h-36 animate-float">
+                                <circle cx="130" cy="76" r="34" fill="none" stroke="#38bdf8" stroke-width="2.5" class="animate-ripple"/>
+                                <rect x="102" y="48" width="56" height="56" rx="10" fill="#1e293b" stroke="#2563eb" stroke-width="3"/>
+                                <text x="130" y="81" text-anchor="middle" font-size="14" font-weight="900" fill="#38bdf8">CPU</text>
+                                <rect x="14" y="58" width="52" height="36" rx="7" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+                                <text x="40" y="80" text-anchor="middle" font-size="10" font-weight="900" fill="#0369a1">入力</text>
+                                <path d="M68,76 L100,76" stroke="#2563eb" stroke-width="3.5" class="animate-flow"/>
+                                <rect x="194" y="54" width="52" height="44" rx="7" fill="#d1fae5" stroke="#059669" stroke-width="2"/>
+                                <text x="220" y="80" text-anchor="middle" font-size="10" font-weight="900" fill="#047857">出力</text>
+                                <path d="M160,76 L192,76" stroke="#10b981" stroke-width="3.5" class="animate-flow"/>
+                                <rect x="85" y="6" width="90" height="24" rx="12" fill="#f59e0b" class="animate-glow"/>
+                                <text x="130" y="22" text-anchor="middle" font-size="10" font-weight="900" fill="#ffffff">OS・アプリ</text>
+                                <path d="M130,30 L130,46" stroke="#f59e0b" stroke-width="3" class="animate-flow"/>
+                                <text x="130" y="138" text-anchor="middle" font-size="11" font-weight="900" fill="#475569">ハード × ソフト ＝ 動く！</text>
+                            </svg>
+                            <span class="text-xs font-bold text-slate-800 bg-white px-3 py-1 rounded-full border border-slate-200 shadow-sm">
+                                💻 入力 → CPU → 出力 × ソフトウェア
+                            </span>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- 進化の順番ルート（全12段階） -->
-            <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 shadow-sm space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-black text-slate-700 flex items-center gap-1.5">
-                        <i class="fa-solid fa-arrow-trend-up text-blue-600"></i> 進化ルート（小 → 大）
-                    </span>
-                    <div class="flex items-center gap-1 text-[9px] font-black">
-                        <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">入力</span>
-                        <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800">出力</span>
+                <div class="bg-slate-50 p-5 rounded-xl border border-slate-200 space-y-3">
+                    <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i class="fa-solid fa-map-location-dot text-blue-600"></i> 今日の学習ステップ（全12スライド）
+                    </h3>
+                    <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-3 text-sm font-bold text-slate-700">
+                        <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center gap-3">
+                            <span class="bg-blue-600 text-white w-7 h-7 rounded-full flex items-center justify-center shrink-0">1</span>
+                            <span>「<ruby>情報<rt>じょうほう</rt></ruby>の技術」を学ぶ意味とメリット</span>
+                        </div>
+                        <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center gap-3">
+                            <span class="bg-indigo-600 text-white w-7 h-7 rounded-full flex items-center justify-center shrink-0">2</span>
+                            <span>今日の<ruby>授業<rt>じゅぎょう</rt></ruby>の<ruby>目標<rt>もくひょう</rt></ruby>と3本柱</span>
+                        </div>
+                        <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center gap-3">
+                            <span class="bg-amber-600 text-white w-7 h-7 rounded-full flex items-center justify-center shrink-0">3</span>
+                            <span>ハードウェア（CPU・入出力）</span>
+                        </div>
+                        <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center gap-3">
+                            <span class="bg-emerald-600 text-white w-7 h-7 rounded-full flex items-center justify-center shrink-0">4</span>
+                            <span>ソフトウェア（OSとアプリ）＆比較</span>
+                        </div>
+                        <div class="bg-amber-50 border-2 border-amber-400 text-amber-950 p-3.5 rounded-xl flex items-center gap-3">
+                            <span class="bg-amber-500 text-white w-7 h-7 rounded-full flex items-center justify-center shrink-0">5</span>
+                            <span>⚡ 2つの体験ラボ ＆ 理解度4択クイズ</span>
+                        </div>
+                        <div class="bg-emerald-600 text-white p-3.5 rounded-xl flex items-center gap-3 shadow-sm">
+                            <span class="bg-white text-emerald-800 w-7 h-7 rounded-full flex items-center justify-center shrink-0">6</span>
+                            <span>✅ まとめ ＆ ハードウェアパズル</span>
+                        </div>
                     </div>
                 </div>
-                <div id="evolution-route-badges" class="flex flex-wrap items-center justify-center gap-1 text-[10px] font-black pt-1">
-                    <!-- JSで動的生成 -->
+            </div>
+        </section>
+
+        <!-- ===== SLIDE 02 / 12 ===== -->
+        <section id="slide-1" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-5">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 02 / 12</span>
+                    <span class="bg-blue-50 text-blue-700 border border-blue-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">学ぶ意味・メリット</span>
                 </div>
-                <p class="text-[11px] text-slate-500 font-bold text-center pt-1">
-                    ※Lv11同士合体で大爆発＆+5,000点ボーナス！
+                <h2 class="text-2xl md:text-3xl font-black text-slate-900 flex items-center gap-3">
+                    <i class="fa-solid fa-earth-asia text-blue-600"></i> なぜ「<ruby>情報<rt>じょうほう</rt></ruby>の技術」を<ruby>学<rt>まな</rt></ruby>ぶのか？
+                </h2>
+
+                <div class="grid md:grid-cols-12 gap-4 items-center bg-slate-50 border-2 border-slate-200 rounded-2xl p-4">
+                    <div class="md:col-span-7 space-y-2">
+                        <span class="bg-blue-600 text-white text-xs font-black px-3 py-1 rounded-full"><ruby>私<rt>わたし</rt></ruby>たちが<ruby>生<rt>い</rt></ruby>きる社会</span>
+                        <h3 class="text-lg md:text-xl font-black text-slate-900">
+                            「<ruby>情報化社会<rt>じょうほうかしゃかい</rt></ruby>」の仕組みを支える技術を知るため！
+                        </h3>
+                        <p class="text-xs md:text-sm font-bold text-slate-700">
+                            パソコンやスマホがたくさん使われ、情報が高速でやり取りされる<strong>「<ruby>情報化社会<rt>じょうほうかしゃかい</rt></ruby>」</strong>では、<strong>情報機器・インターネット・情報セキュリティ</strong>の技術が社会の土台になっています。
+                        </p>
+                    </div>
+                    <div class="md:col-span-5">
+                        <svg viewBox="0 0 260 110" class="w-full h-28 bg-white rounded-xl border border-slate-200 p-1">
+                            <rect x="16" y="26" width="44" height="58" rx="6" fill="#1e293b"/>
+                            <rect x="20" y="32" width="36" height="42" rx="2" fill="#38bdf8"/>
+                            <text x="38" y="96" text-anchor="middle" font-size="9" font-weight="900" fill="#0369a1">情報機器</text>
+                            <circle cx="130" cy="52" r="24" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
+                            <circle cx="130" cy="52" r="32" fill="none" stroke="#38bdf8" stroke-width="2" class="animate-ripple"/>
+                            <text x="130" y="56" text-anchor="middle" font-size="9" font-weight="900" fill="#1e3a8a">ネット通信</text>
+                            <text x="130" y="96" text-anchor="middle" font-size="9" font-weight="900" fill="#1d4ed8">インターネット</text>
+                            <rect x="198" y="28" width="46" height="48" rx="10" fill="#d1fae5" stroke="#059669" stroke-width="2.5" class="animate-glow"/>
+                            <text x="221" y="56" text-anchor="middle" font-size="14">🔒</text>
+                            <text x="221" y="96" text-anchor="middle" font-size="9" font-weight="900" fill="#047857">セキュリティ</text>
+                            <path d="M64,52 L98,52" stroke="#2563eb" stroke-width="3.5" class="animate-flow"/>
+                            <path d="M162,52 L194,52" stroke="#10b981" stroke-width="3.5" class="animate-flow"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-3">
+                    <div class="bg-blue-50/70 p-4 rounded-2xl border-2 border-blue-200 space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-blue-600 text-white font-black rounded-lg px-2.5 py-0.5 text-xs">技術 ①</span>
+                            <i class="fa-solid fa-microchip text-blue-600"></i>
+                        </div>
+                        <h4 class="font-black text-base text-slate-900"><ruby>情報機器<rt>じょうほうきき</rt></ruby>のしくみ</h4>
+                        <p class="text-xs md:text-sm text-slate-700 font-bold">CPUや入出力装置、OS・アプリがどのように連携して情報を処理しているかを学ぶ。</p>
+                    </div>
+
+                    <div class="bg-amber-50/70 p-4 rounded-2xl border-2 border-amber-200 space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-amber-500 text-white font-black rounded-lg px-2.5 py-0.5 text-xs">技術 ②</span>
+                            <i class="fa-solid fa-network-wired text-amber-600"></i>
+                        </div>
+                        <h4 class="font-black text-base text-slate-900">インターネットのしくみ</h4>
+                        <p class="text-xs md:text-sm text-slate-700 font-bold">世界中の機器同士がどのように接続し、データが迷わず正確に届くかを学ぶ。</p>
+                    </div>
+
+                    <div class="bg-emerald-50/70 p-4 rounded-2xl border-2 border-emerald-200 space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-emerald-600 text-white font-black rounded-lg px-2.5 py-0.5 text-xs">技術 ③</span>
+                            <i class="fa-solid fa-lock text-emerald-600"></i>
+                        </div>
+                        <h4 class="font-black text-base text-slate-900"><ruby>情報<rt>じょうほう</rt></ruby>セキュリティの技術</h4>
+                        <p class="text-xs md:text-sm text-slate-700 font-bold"><ruby>暗号化<rt>あんごうか</rt></ruby>や<ruby>認証<rt>にんしょう</rt></ruby>（パスワード・生体認証）、ウイルス対策などデータと通信を守る仕組みを学ぶ。</p>
+                    </div>
+                </div>
+
+                <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-sm md:text-base font-bold text-amber-950 flex items-start gap-3">
+                    <span class="text-2xl shrink-0">💡</span>
+                    <div>
+                        <span class="text-amber-800 font-black">なぜ<ruby>学<rt>まな</rt></ruby>ぶと<ruby>良<rt>よ</rt></ruby>いの？（習得するメリット）</span><br>
+                        機器や通信、セキュリティの仕組みを知っていると、<strong>①機器が動かない・ネットがつながらないときに自分で原因を突き止めて対処できる、②暗号化や認証の仕組みを理解して自分のデータや端末を確実に守れる、③将来プログラミングやAIを活用するときにコンピュータを道具として自在に使いこなせる</strong>という大きなメリットがあります！
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== SLIDE 03 / 12 ===== -->
+        <section id="slide-2" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-5">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 03 / 12</span>
+                    <span class="bg-blue-50 text-blue-700 border border-blue-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">学習目標 ＆ 学ぶメリット</span>
+                </div>
+                <h2 class="text-2xl md:text-3xl font-black text-slate-900 flex items-center gap-3">
+                    <i class="fa-solid fa-bullseye text-blue-600"></i> 今日の<ruby>授業<rt>じゅぎょう</rt></ruby>の<ruby>目標<rt>もくひょう</rt></ruby>
+                </h2>
+
+                <div class="bg-blue-50 border-2 border-blue-300 rounded-2xl p-4 text-center">
+                    <p class="text-base md:text-xl font-black text-blue-950">
+                        🎯 【目標】私たちの<ruby>生活<rt>せいかつ</rt></ruby>には様々な<ruby>情報<rt>じょうほう</rt></ruby>の技術（<ruby>情報機器<rt>じょうほうきき</rt></ruby>）が<ruby>活用<rt>かつよう</rt></ruby>されていることを<ruby>理解<rt>りかい</rt></ruby>しよう
+                    </p>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="bg-slate-50 p-4 rounded-2xl border-2 border-slate-200 flex items-center space-x-4">
+                        <div class="bg-blue-600 text-white font-black rounded-xl px-4 py-2 text-base shrink-0">柱 1</div>
+                        <div class="flex-grow">
+                            <h3 class="font-bold text-lg text-slate-900">ハードウェアとソフトウェアの<ruby>区別<rt>くべつ</rt></ruby></h3>
+                            <p class="text-slate-700 text-sm md:text-base">コンピュータが「<ruby>触<rt>さわ</rt></ruby>れる装置（ハード）」と「<ruby>動<rt>うご</rt></ruby>かすプログラム（ソフト）」の2つで成り立つことを<ruby>理解<rt>りかい</rt></ruby>しよう。</p>
+                        </div>
+                        <div class="hidden sm:flex text-3xl text-blue-600"><i class="fa-solid fa-computer"></i></div>
+                    </div>
+
+                    <div class="bg-slate-50 p-4 rounded-2xl border-2 border-slate-200 flex items-center space-x-4">
+                        <div class="bg-amber-500 text-white font-black rounded-xl px-4 py-2 text-base shrink-0">柱 2</div>
+                        <div class="flex-grow">
+                            <h3 class="font-bold text-lg text-slate-900">CPUと<ruby>入力装置<rt>にゅうりょくそうち</rt></ruby>・<ruby>出力装置<rt>しゅつりょくそうち</rt></ruby>の働き</h3>
+                            <p class="text-slate-700 text-sm md:text-base"><ruby>司令塔<rt>しれいとう</rt></ruby>であるCPUと、情報を出し入れする周辺装置の役割や具体例を覚えよう。</p>
+                        </div>
+                        <div class="hidden sm:flex text-3xl text-amber-500"><i class="fa-solid fa-microchip"></i></div>
+                    </div>
+
+                    <div class="bg-slate-50 p-4 rounded-2xl border-2 border-slate-200 flex items-center space-x-4">
+                        <div class="bg-emerald-600 text-white font-black rounded-xl px-4 py-2 text-base shrink-0">柱 3</div>
+                        <div class="flex-grow">
+                            <h3 class="font-bold text-lg text-slate-900"><ruby>基本<rt>きほん</rt></ruby>ソフト（OS）とアプリの活用</h3>
+                            <p class="text-slate-700 text-sm md:text-base">土台となるOSと目的別のアプリの違いを知り、目的に合った機器やアプリを選べるようになろう。</p>
+                        </div>
+                        <div class="hidden sm:flex text-3xl text-emerald-600"><i class="fa-solid fa-window-restore"></i></div>
+                    </div>
+                </div>
+
+                <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-sm md:text-base font-bold text-amber-950 flex items-start gap-3">
+                    <span class="text-2xl shrink-0">💡</span>
+                    <div>
+                        <span class="text-amber-800 font-black">なぜ<ruby>学<rt>まな</rt></ruby>ぶと<ruby>良<rt>よ</rt></ruby>いの？（メリット）</span><br>
+                        <ruby>情報機器<rt>じょうほうきき</rt></ruby>の中身と働きを知っておくことで、<strong>「どこが原因で動かないのか」を冷静に判断できるようになり、目的に応じてパソコン・タブレット・スマホを使いこなす力</strong>が身につきます！
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== SLIDE 04 / 12 ===== -->
+        <section id="slide-3" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-5">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 04 / 12</span>
+                    <span class="bg-blue-50 text-blue-700 border border-blue-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">コンピュータの2大要素</span>
+                </div>
+                <h2 class="text-2xl md:text-3xl font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-layer-group text-blue-600"></i> ハードウェアとソフトウェア
+                </h2>
+
+                <p class="text-sm md:text-base font-bold text-slate-700">
+                    パソコンやスマホなどのコンピュータは、大きく次の<strong>2つ</strong>に分けられます。
                 </p>
-            </div>
-        </div>
 
-        <!-- 中央カラム：物理パズルフィールド（5列） -->
-        <div class="lg:col-span-5 flex flex-col items-center order-1 lg:order-2">
-            <div class="field-container flex flex-col items-center">
-                <!-- 上部バー：NEXT＆操作ガイド -->
-                <div class="w-full bg-slate-800 text-white px-4 py-2 rounded-t-2xl flex items-center justify-between border-x-4 border-t-4 border-slate-700">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-bold text-slate-300">NEXT:</span>
-                        <span id="next-unit-badge" class="px-2.5 py-0.5 rounded-full text-xs font-black flex items-center gap-1.5 shadow-sm bg-orange-100 text-orange-900">
-                            <span id="next-unit-name">Lv0 イヤホン</span>
-                        </span>
+                <div class="grid md:grid-cols-11 gap-4 items-stretch">
+                    <div class="md:col-span-5 bg-blue-50 border-2 border-blue-400 rounded-2xl p-4 space-y-3">
+                        <span class="bg-blue-600 text-white text-xs font-black px-3 py-1 rounded-full"><ruby>触<rt>さわ</rt></ruby>れる「モノ・<ruby>体<rt>からだ</rt></ruby>」</span>
+                        <h3 class="text-xl font-black text-blue-950">★ ハードウェア</h3>
+                        <div class="bg-white rounded-xl p-2 border border-blue-200">
+                            <svg viewBox="0 0 240 86" class="w-full h-22">
+                                <rect x="24" y="16" width="66" height="48" rx="6" fill="#1e293b"/>
+                                <rect x="30" y="22" width="54" height="32" rx="3" fill="#38bdf8"/>
+                                <rect x="46" y="64" width="22" height="6" fill="#64748b"/>
+                                <rect x="108" y="42" width="60" height="22" rx="4" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
+                                <rect x="184" y="34" width="24" height="32" rx="12" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+                                <circle cx="196" cy="44" r="3" fill="#2563eb" class="animate-glow"/>
+                                <text x="120" y="81" text-anchor="middle" font-size="10" font-weight="900" fill="#1d4ed8">本体 ＋ 周辺装置（目で見て触れる！）</text>
+                            </svg>
+                        </div>
+                        <p class="text-xs md:text-sm font-bold text-slate-700">
+                            コンピュータ<ruby>本体<rt>ほんたい</rt></ruby>や、<ruby>接続<rt>せつぞく</rt></ruby>された<ruby>周辺装置<rt>しゅうへんそうち</rt></ruby>（キーボード・ディスプレイなど）のこと。
+                        </p>
                     </div>
-                    <div class="text-[11px] font-bold text-amber-300">
-                        <i class="fa-solid fa-hand-pointer"></i> タップ/クリックで落とす
+
+                    <div class="md:col-span-1 flex flex-col items-center justify-center py-1">
+                        <div class="bg-amber-100 border-2 border-amber-400 text-amber-800 w-11 h-11 rounded-full flex items-center justify-center text-xl font-black shadow-sm">
+                            ＋
+                        </div>
+                        <span class="text-[11px] font-black text-amber-800 mt-1">両方必要</span>
+                    </div>
+
+                    <div class="md:col-span-5 bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 space-y-3">
+                        <span class="bg-emerald-600 text-white text-xs font-black px-3 py-1 rounded-full"><ruby>動<rt>うご</rt></ruby>かす「プログラム・<ruby>命令<rt>めいれい</rt></ruby>」</span>
+                        <h3 class="text-xl font-black text-emerald-950">★ ソフトウェア</h3>
+                        <div class="bg-white rounded-xl p-2 border border-emerald-200">
+                            <svg viewBox="0 0 240 86" class="w-full h-22">
+                                <rect x="26" y="14" width="52" height="44" rx="10" fill="#10b981" class="animate-float"/>
+                                <text x="52" y="40" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">OS</text>
+                                <path d="M84,36 L114,36" stroke="#059669" stroke-width="3" class="animate-flow"/>
+                                <rect x="118" y="14" width="44" height="44" rx="10" fill="#3b82f6"/>
+                                <text x="140" y="40" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">アプリ</text>
+                                <rect x="170" y="14" width="44" height="44" rx="10" fill="#f59e0b"/>
+                                <text x="192" y="40" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">ゲーム</text>
+                                <text x="120" y="81" text-anchor="middle" font-size="10" font-weight="900" fill="#047857">起動・動作させるためのプログラム</text>
+                            </svg>
+                        </div>
+                        <p class="text-xs md:text-sm font-bold text-slate-700">
+                            コンピュータを<ruby>起動<rt>きどう</rt></ruby>・<ruby>動作<rt>どうさ</rt></ruby>させるためのプログラム（OSやアプリ）のこと。
+                        </p>
                     </div>
                 </div>
 
-                <!-- 物理演算Canvas（380px × 500px レスポンシブ） -->
-                <div id="game-canvas-wrapper">
-                    <div id="danger-meter-bar" class="danger-meter-bar"></div>
-                    <div class="danger-zone-glow"></div>
-                    <div class="dead-line"></div>
-                    <div class="dead-line-label">ここまで積むと終了</div>
+                <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-sm md:text-base font-bold text-amber-950">
+                    💡 <strong>なぜ<ruby>区別<rt>くべつ</rt></ruby>して<ruby>知<rt>し</rt></ruby>っておくと<ruby>良<rt>よ</rt></ruby>いの？</strong><br>
+                    「音が出ない！」などのトラブルが起きたとき、<strong>「スピーカーが壊れた（ハード）」のか「アプリの音量設定がオフ（ソフト）」なのか</strong>を切り分けて、素早く原因を見つけられるようになります！
+                </div>
+            </div>
+        </section>
 
-                    <!-- ゲームオーバーオーバーレイ -->
-                    <div id="gameover-overlay" class="hidden absolute inset-0 bg-slate-900/90 backdrop-blur-sm z-20 flex flex-col items-center justify-center p-5 text-center text-white space-y-4">
-                        <div class="bg-rose-500 text-white text-xs font-black px-3 py-1 rounded-full">GAME OVER</div>
-                        <h2 class="text-2xl font-black">デスクの上はいっぱい！</h2>
-                        <div class="bg-slate-800 border border-slate-600 rounded-2xl p-4 w-full space-y-2">
-                            <div class="text-xs text-slate-300 font-bold">最終スコア（合体 <span id="final-merge-display">0</span> 回）</div>
-                            <div id="final-score-display" class="text-3xl font-black text-amber-400">0 点</div>
-                            <div class="text-xs text-slate-300 font-bold pt-1 border-t border-slate-700">獲得した最高称号</div>
-                            <div id="final-title-display" class="text-base font-black text-sky-300">🌱 見習いオペレーター</div>
+        <!-- ===== SLIDE 05 / 12 ===== -->
+        <section id="slide-4" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-5">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 05 / 12</span>
+                    <span class="bg-blue-50 text-blue-700 border border-blue-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">ハードウェア①</span>
+                </div>
+                <h2 class="text-2xl md:text-3xl font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-microchip text-blue-600"></i> <ruby>司令塔<rt>しれいとう</rt></ruby>「CPU」の<ruby>役割<rt>やくわり</rt></ruby>
+                </h2>
+
+                <div class="grid md:grid-cols-12 gap-5 items-center">
+                    <div class="md:col-span-6 bg-slate-900 border-2 border-slate-700 rounded-2xl p-4 text-white">
+                        <svg viewBox="0 0 340 190" class="w-full h-48">
+                            <path d="M20,50 L110,50 L130,70" fill="none" stroke="#38bdf8" stroke-width="3" class="animate-flow"/>
+                            <path d="M20,140 L110,140 L130,120" fill="none" stroke="#38bdf8" stroke-width="3" class="animate-flow"/>
+                            <path d="M210,70 L230,50 L320,50" fill="none" stroke="#34d399" stroke-width="3" class="animate-flow"/>
+                            <path d="M210,120 L230,140 L320,140" fill="none" stroke="#34d399" stroke-width="3" class="animate-flow"/>
+
+                            <rect x="122" y="48" width="96" height="94" rx="14" fill="#1e293b" stroke="#38bdf8" stroke-width="3.5"/>
+                            <g class="animate-spin-blade">
+                                <circle cx="170" cy="95" r="24" fill="none" stroke="#f59e0b" stroke-width="4" stroke-dasharray="10 6"/>
+                            </g>
+                            <text x="170" y="92" text-anchor="middle" font-size="16" font-weight="900" fill="#ffffff">CPU</text>
+                            <text x="170" y="109" text-anchor="middle" font-size="9" font-weight="bold" fill="#fde047">計算・制御</text>
+
+                            <rect x="14" y="34" width="66" height="24" rx="6" fill="#0284c7"/>
+                            <text x="47" y="50" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">入力データ</text>
+                            <rect x="260" y="34" width="66" height="24" rx="6" fill="#059669"/>
+                            <text x="293" y="50" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">処理結果</text>
+                        </svg>
+                        <div class="text-center text-xs font-bold text-sky-300 mt-1">
+                            ⚡ 1秒間に何十億回もの計算をこなす、コンピュータの「頭脳」！
                         </div>
-                        <button type="button" onclick="resetGame()" class="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-black py-3.5 rounded-xl text-base shadow-lg transition">
-                            <i class="fa-solid fa-rotate-right"></i> もう一度プレイする
+                    </div>
+
+                    <div class="md:col-span-6 space-y-3">
+                        <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 space-y-1.5">
+                            <span class="bg-blue-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full">重要キーワード</span>
+                            <h3 class="text-lg md:text-xl font-black text-slate-900">
+                                CPU（<ruby>中央演算処理装置<rt>ちゅうおうえんざんしょりそうち</rt></ruby>）
+                            </h3>
+                            <p class="text-xs font-bold text-blue-700 font-mono">Central Processing Unit の略</p>
+                            <p class="text-sm text-slate-700 font-bold">
+                                コンピュータ本体の中心部分で、入力されたさまざまな情報を計算・判断し、各装置へ命令を出す中心的な装置です。
+                            </p>
+                        </div>
+
+                        <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-sm font-bold text-amber-950">
+                            💡 <strong>なぜCPUを知っておくと良いの？</strong><br>
+                            将来パソコンやスマホを選ぶとき、<strong>「CPUの性能」を見ると動画編集やゲームがサクサク動くかどうかを見分けられる</strong>ようになります！
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== SLIDE 06 / 12 ===== -->
+        <section id="slide-5" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-4">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 06 / 12</span>
+                    <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">ハードウェア②</span>
+                </div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h2 class="text-2xl md:text-3xl font-black text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-plug text-emerald-600"></i> <ruby>入力装置<rt>にゅうりょくそうち</rt></ruby>と<ruby>出力装置<rt>しゅつりょくそうち</rt></ruby>
+                    </h2>
+                    <span class="text-xs font-bold bg-amber-100 text-amber-950 px-3 py-1 rounded-full border border-amber-300">
+                        👇 機器ボタンをタップして役割を確認しよう！
+                    </span>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-lg font-black text-sky-950 flex items-center gap-2">
+                                <i class="fa-solid fa-right-to-bracket text-sky-600"></i> <ruby>入力装置<rt>にゅうりょくそうち</rt></ruby>（人 → PC）
+                            </h3>
+                            <span class="text-xs font-black bg-sky-600 text-white px-2.5 py-0.5 rounded-full"><ruby>入力機能<rt>にゅうりょくきのう</rt></ruby></span>
+                        </div>
+                        <p class="text-xs md:text-sm font-bold text-slate-700">
+                            文字・数値・画像・音声などの情報をコンピュータに<strong>入れる</strong>装置。
+                        </p>
+                        <div class="grid grid-cols-3 gap-2 text-xs font-black">
+                            <button type="button" onclick="showDeviceInfo('keyboard')" class="card-interactive bg-white hover:bg-sky-100 border-2 border-sky-200 rounded-xl p-2.5 flex flex-col items-center gap-1 text-slate-800">
+                                <i class="fa-solid fa-keyboard text-xl text-sky-600"></i><span>キーボード</span>
+                            </button>
+                            <button type="button" onclick="showDeviceInfo('mouse')" class="card-interactive bg-white hover:bg-sky-100 border-2 border-sky-200 rounded-xl p-2.5 flex flex-col items-center gap-1 text-slate-800">
+                                <i class="fa-solid fa-computer-mouse text-xl text-sky-600"></i><span>マウス</span>
+                            </button>
+                            <button type="button" onclick="showDeviceInfo('mic')" class="card-interactive bg-white hover:bg-sky-100 border-2 border-sky-200 rounded-xl p-2.5 flex flex-col items-center gap-1 text-slate-800">
+                                <i class="fa-solid fa-microphone text-xl text-sky-600"></i><span>マイク</span>
+                            </button>
+                            <button type="button" onclick="showDeviceInfo('camera')" class="card-interactive bg-white hover:bg-sky-100 border-2 border-sky-200 rounded-xl p-2.5 flex flex-col items-center gap-1 text-slate-800">
+                                <i class="fa-solid fa-camera text-xl text-sky-600"></i><span>カメラ</span>
+                            </button>
+                            <button type="button" onclick="showDeviceInfo('scanner')" class="card-interactive bg-white hover:bg-sky-100 border-2 border-sky-200 rounded-xl p-2.5 flex flex-col items-center gap-1 text-slate-800">
+                                <i class="fa-solid fa-print text-xl text-sky-600"></i><span>スキャナー</span>
+                            </button>
+                            <button type="button" onclick="showDeviceInfo('button')" class="card-interactive bg-white hover:bg-sky-100 border-2 border-sky-200 rounded-xl p-2.5 flex flex-col items-center gap-1 text-slate-800">
+                                <i class="fa-solid fa-gamepad text-xl text-sky-600"></i><span>ボタン</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-lg font-black text-emerald-950 flex items-center gap-2">
+                                <i class="fa-solid fa-right-from-bracket text-emerald-600"></i> <ruby>出力装置<rt>しゅつりょくそうち</rt></ruby>（PC → 人）
+                            </h3>
+                            <span class="text-xs font-black bg-emerald-600 text-white px-2.5 py-0.5 rounded-full"><ruby>出力機能<rt>しゅつりょくきのう</rt></ruby></span>
+                        </div>
+                        <p class="text-xs md:text-sm font-bold text-slate-700">
+                            処理の結果や情報を、人や他の装置に<strong>伝える（出す）</strong>装置。
+                        </p>
+                        <div class="grid grid-cols-3 gap-2 text-xs font-black">
+                            <button type="button" onclick="showDeviceInfo('display')" class="card-interactive bg-white hover:bg-emerald-100 border-2 border-emerald-200 rounded-xl p-2.5 flex flex-col items-center gap-1 text-slate-800">
+                                <i class="fa-solid fa-desktop text-xl text-emerald-600"></i><span>ディスプレイ</span>
+                            </button>
+                            <button type="button" onclick="showDeviceInfo('speaker')" class="card-interactive bg-white hover:bg-emerald-100 border-2 border-emerald-200 rounded-xl p-2.5 flex flex-col items-center gap-1 text-slate-800">
+                                <i class="fa-solid fa-volume-high text-xl text-emerald-600"></i><span>スピーカー</span>
+                            </button>
+                            <button type="button" onclick="showDeviceInfo('printer')" class="card-interactive bg-white hover:bg-emerald-100 border-2 border-emerald-200 rounded-xl p-2.5 flex flex-col items-center gap-1 text-slate-800">
+                                <i class="fa-solid fa-file-lines text-xl text-emerald-600"></i><span>プリンター</span>
+                            </button>
+                            <button type="button" onclick="showDeviceInfo('projector')" class="card-interactive bg-white hover:bg-emerald-100 border-2 border-emerald-200 rounded-xl p-2.5 flex flex-col items-center gap-1 text-slate-800">
+                                <i class="fa-solid fa-video text-xl text-emerald-600"></i><span>プロジェクター</span>
+                            </button>
+                            <button type="button" onclick="showDeviceInfo('earphone')" class="card-interactive bg-white hover:bg-emerald-100 border-2 border-emerald-200 rounded-xl p-2.5 flex flex-col items-center gap-1 text-slate-800">
+                                <i class="fa-solid fa-headphones text-xl text-emerald-600"></i><span>イヤホン</span>
+                            </button>
+                            <button type="button" onclick="showDeviceInfo('touchpanel')" class="card-interactive bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 rounded-xl p-2.5 flex flex-col items-center gap-1 text-amber-950">
+                                <i class="fa-solid fa-tablet-screen-button text-xl text-amber-600"></i><span>タッチ画面</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="device-detail-box" class="bg-slate-800 text-white rounded-2xl p-4 text-sm font-bold">
+                    👆 上のアイコンをタップすると、<strong>どんな情報をやり取りする装置か・なぜ知っておくと良いか</strong>が表示されます！
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== SLIDE 07 / 12 ===== -->
+        <section id="slide-6" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-5">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 07 / 12</span>
+                    <span class="bg-blue-50 text-blue-700 border border-blue-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">ソフトウェア</span>
+                </div>
+                <h2 class="text-2xl md:text-3xl font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-window-restore text-blue-600"></i> <ruby>基本<rt>きほん</rt></ruby>ソフト（OS）とアプリ
+                </h2>
+
+                <div class="grid md:grid-cols-12 gap-5 items-center">
+                    <div class="md:col-span-5 bg-slate-50 border-2 border-slate-200 rounded-2xl p-4">
+                        <svg viewBox="0 0 280 205" class="w-full h-48">
+                            <rect x="20" y="10" width="240" height="50" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
+                            <text x="140" y="31" text-anchor="middle" font-size="12" font-weight="900" fill="#1e3a8a">③ アプリケーションソフト</text>
+                            <text x="140" y="49" text-anchor="middle" font-size="10" font-weight="bold" fill="#1d4ed8">LINE・YouTube・ゲーム・文書作成など</text>
+                            <path d="M140,62 L140,78" stroke="#2563eb" stroke-width="3.5" class="animate-flow"/>
+                            <rect x="20" y="80" width="240" height="50" rx="12" fill="#fef3c7" stroke="#f59e0b" stroke-width="2.5" class="animate-glow"/>
+                            <text x="140" y="101" text-anchor="middle" font-size="12" font-weight="900" fill="#92400e">② 基本ソフトウェア（OS）</text>
+                            <text x="140" y="119" text-anchor="middle" font-size="10" font-weight="bold" fill="#b45309">Windows・iOS・Android・ChromeOS</text>
+                            <path d="M140,132 L140,148" stroke="#f59e0b" stroke-width="3.5" class="animate-flow"/>
+                            <rect x="20" y="150" width="240" height="44" rx="12" fill="#1e293b"/>
+                            <text x="140" y="177" text-anchor="middle" font-size="12" font-weight="900" fill="#ffffff">① ハードウェア（本体・CPU・画面）</text>
+                        </svg>
+                    </div>
+
+                    <div class="md:col-span-7 space-y-3">
+                        <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 space-y-1">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-lg font-black text-amber-950"><ruby>基本<rt>きほん</rt></ruby>ソフトウェア（OS）</h3>
+                                <span class="text-xs font-black bg-amber-500 text-white px-2.5 py-0.5 rounded-full"><ruby>土台<rt>どだい</rt></ruby></span>
+                            </div>
+                            <p class="text-xs md:text-sm font-bold text-slate-700">
+                                コンピュータを<ruby>起動<rt>きどう</rt></ruby>すると<strong><ruby>最初<rt>さいしょ</rt></ruby>に<ruby>動<rt>うご</rt></ruby>き<ruby>出<rt>だ</rt></ruby>す</strong>ソフトウェア。全体の管理をします。<br>
+                                <span class="text-amber-800">例：Windows、iOS、Android、ChromeOS（Google）など</span>
+                            </p>
+                        </div>
+
+                        <div class="bg-blue-50 border-2 border-blue-300 rounded-2xl p-4 space-y-1">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-lg font-black text-blue-950">アプリケーションソフトウェア（アプリ）</h3>
+                                <span class="text-xs font-black bg-blue-600 text-white px-2.5 py-0.5 rounded-full"><ruby>道具<rt>どうぐ</rt></ruby></span>
+                            </div>
+                            <p class="text-xs md:text-sm font-bold text-slate-700">
+                                <strong><ruby>目的<rt>もくてき</rt></ruby>とする<ruby>作業<rt>さぎょう</rt></ruby></strong>（連絡・動画視聴・ゲーム・レポート作成など）を行うためのソフト。<br>
+                                <span class="text-blue-800">例：LINE、Instagram、YouTube、プロスピ、プロセカ、Googleドキュメントなど</span>
+                            </p>
+                        </div>
+
+                        <div class="bg-emerald-50 border-2 border-emerald-300 rounded-xl p-3 text-xs md:text-sm font-bold text-emerald-950">
+                            💡 <strong>なぜOSとアプリの違いを知っておくと良いの？</strong><br>
+                            アプリは対応するOSの上で動きます。「iPhone用アプリがWindowsでは動かない」などの理由がわかり、<strong>自分の機器に合ったアプリを正しく選べる</strong>ようになります！
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== SLIDE 08 / 12 ===== -->
+        <section id="slide-7" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-4">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 08 / 12</span>
+                    <span class="bg-blue-50 text-blue-700 border border-blue-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">データ比較</span>
+                </div>
+                <h2 class="text-xl md:text-3xl font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-column text-blue-600"></i> <ruby>身<rt>み</rt></ruby>の<ruby>回<rt>まわ</rt></ruby>りの<ruby>情報機器<rt>じょうほうきき</rt></ruby>とOSの<ruby>特徴<rt>とくちょう</rt></ruby>
+                </h2>
+
+                <div class="flex flex-wrap gap-2 text-xs font-black">
+                    <button type="button" onclick="switchCompareChart('device')" id="chart-tab-device" class="px-4 py-2 rounded-xl bg-blue-600 text-white shadow-sm">
+                        📱 機器ごとの作業しやすさ比較
+                    </button>
+                    <button type="button" onclick="switchCompareChart('os')" id="chart-tab-os" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700">
+                        💻 学校のChromebook vs スマホ・PC
+                    </button>
+                </div>
+
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-300">
+                    <div class="h-56 md:h-64 relative bg-white p-3 rounded-xl border border-slate-200">
+                        <canvas id="device-compare-chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-amber-50 border-2 border-amber-300 rounded-xl p-3.5 text-xs md:text-sm font-bold text-amber-950">
+                    💡 <strong>なぜ機器の<ruby>特徴<rt>とくちょう</rt></ruby>を<ruby>比較<rt>ひかく</rt></ruby>すると<ruby>良<rt>よ</rt></ruby>いの？</strong><br>
+                    「連絡や撮影はスマホ」「レポートやプログラミングはキーボードのあるPC・Chromebook」というように、<strong><ruby>目的<rt>もくてき</rt></ruby>に<ruby>合<rt>あ</rt></ruby>わせて<ruby>最適<rt>さいてき</rt></ruby>な<ruby>情報機器<rt>じょうほうきき</rt></ruby>を<ruby>選<rt>えら</rt></ruby>ぶ<ruby>力<rt>ちから</rt></ruby></strong>が身につきます！
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== SLIDE 09 / 12 ===== -->
+        <section id="slide-8" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-4">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 09 / 12</span>
+                    <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">体験ラボ①</span>
+                </div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h2 class="text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-diagram-project text-blue-600"></i> 入力 → CPU → 出力 フロー<ruby>体験<rt>たいけん</rt></ruby>ラボ
+                    </h2>
+                    <span class="text-xs font-bold bg-amber-100 text-amber-950 px-3 py-1 rounded-full border border-amber-300">
+                        👇 シーンをタップしてデータの流れを見よう！
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs md:text-sm font-black">
+                    <button type="button" onclick="runFlowDemo(0)" id="flow-btn-0" class="card-interactive bg-blue-600 text-white rounded-xl p-3 shadow-sm">
+                        ⌨️ レポート作成
+                    </button>
+                    <button type="button" onclick="runFlowDemo(1)" id="flow-btn-1" class="card-interactive bg-slate-100 text-slate-800 border-2 border-slate-300 rounded-xl p-3">
+                        🎤 オンライン通話
+                    </button>
+                    <button type="button" onclick="runFlowDemo(2)" id="flow-btn-2" class="card-interactive bg-slate-100 text-slate-800 border-2 border-slate-300 rounded-xl p-3">
+                        📸 写真を印刷
+                    </button>
+                    <button type="button" onclick="runFlowDemo(3)" id="flow-btn-3" class="card-interactive bg-slate-100 text-slate-800 border-2 border-slate-300 rounded-xl p-3">
+                        🎮 ゲームで対戦
+                    </button>
+                </div>
+
+                <div class="bg-slate-900 rounded-2xl p-4 border-2 border-slate-700">
+                    <svg viewBox="0 0 640 170" class="w-full h-44">
+                        <rect x="16" y="26" width="160" height="118" rx="14" fill="#0c4a6e" stroke="#38bdf8" stroke-width="3"/>
+                        <text x="96" y="54" text-anchor="middle" font-size="12" font-weight="900" fill="#7dd3fc">① 入力装置</text>
+                        <text id="flow-in-name" x="96" y="88" text-anchor="middle" font-size="16" font-weight="900" fill="#ffffff">キーボード</text>
+                        <text id="flow-in-sub" x="96" y="116" text-anchor="middle" font-size="11" font-weight="bold" fill="#bae6fd">文字を入力する</text>
+
+                        <path d="M180,85 L234,85" stroke="#38bdf8" stroke-width="5" class="animate-flow"/>
+                        <polygon points="228,74 242,85 228,96" fill="#38bdf8"/>
+
+                        <rect x="244" y="16" width="152" height="138" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3.5"/>
+                        <circle cx="320" cy="85" r="50" fill="none" stroke="#f59e0b" stroke-width="2" class="animate-ripple"/>
+                        <text x="320" y="46" text-anchor="middle" font-size="12" font-weight="900" fill="#fde047">② CPU ＋ アプリ</text>
+                        <text id="flow-cpu-app" x="320" y="80" text-anchor="middle" font-size="14" font-weight="900" fill="#ffffff">文書作成ソフト</text>
+                        <text id="flow-cpu-act" x="320" y="110" text-anchor="middle" font-size="11" font-weight="bold" fill="#fcd34d">漢字変換・レイアウト</text>
+                        <text x="320" y="136" text-anchor="middle" font-size="10" font-weight="bold" fill="#94a3b8">OSの上で高速処理！</text>
+
+                        <path d="M400,85 L454,85" stroke="#34d399" stroke-width="5" class="animate-flow"/>
+                        <polygon points="448,74 462,85 448,96" fill="#34d399"/>
+
+                        <rect x="464" y="26" width="160" height="118" rx="14" fill="#064e3b" stroke="#34d399" stroke-width="3"/>
+                        <text x="544" y="54" text-anchor="middle" font-size="12" font-weight="900" fill="#6ee7b7">③ 出力装置</text>
+                        <text id="flow-out-name" x="544" y="88" text-anchor="middle" font-size="16" font-weight="900" fill="#ffffff">ディスプレイ</text>
+                        <text id="flow-out-sub" x="544" y="116" text-anchor="middle" font-size="11" font-weight="bold" fill="#a7f3d0">画面に文章を表示</text>
+                    </svg>
+                </div>
+
+                <div id="flow-explain-box" class="bg-blue-50 border-2 border-blue-200 rounded-xl p-3.5 text-xs md:text-sm font-bold text-slate-800">
+                    💡 <strong>ポイント：</strong>キーボードで打った電気信号がCPUと文書作成ソフトで文字データに変換され、ディスプレイに表示されます！
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== SLIDE 10 / 12 ===== -->
+        <section id="slide-9" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-4">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 10 / 12</span>
+                    <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">体験ラボ②</span>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h2 class="text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-blue-600"></i> PC<ruby>性能<rt>せいのう</rt></ruby>＆<ruby>快適度<rt>かいてきど</rt></ruby>シミュレーター
+                    </h2>
+                    <span class="text-xs md:text-sm font-bold bg-blue-50 text-blue-800 px-3 py-1 rounded-lg border border-blue-200">
+                        ⚡ CPU性能・アプリ数・データ量を変えて動作の軽さを体験しよう！
+                    </span>
+                </div>
+
+                <div class="grid md:grid-cols-12 gap-4 items-stretch">
+                    <div class="md:col-span-6 bg-slate-900 rounded-2xl p-4 flex flex-col justify-between border-2 border-slate-700 text-white space-y-3">
+                        <div id="sim-status-banner" class="bg-emerald-500/20 border border-emerald-400 text-emerald-200 text-xs md:text-sm font-bold px-3 py-2 rounded-xl text-center">
+                            🚀 サクサク快適！授業のレポートや調べ学習もストレスなし！
+                        </div>
+
+                        <svg viewBox="0 0 380 148" class="w-full h-36">
+                            <rect x="14" y="14" width="110" height="120" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+                            <g id="sim-cpu-fan" class="animate-spin-blade">
+                                <circle cx="69" cy="64" r="28" fill="none" stroke="#38bdf8" stroke-width="5" stroke-dasharray="14 8"/>
+                                <circle cx="69" cy="64" r="10" fill="#f59e0b"/>
+                            </g>
+                            <text x="69" y="114" text-anchor="middle" font-size="10" fill="#94a3b8" font-weight="bold">CPU負荷率</text>
+                            <text id="sim-cpu-load" x="69" y="129" text-anchor="middle" font-size="14" font-weight="900" fill="#38bdf8">45%</text>
+
+                            <rect x="136" y="14" width="110" height="56" rx="10" fill="#1e293b" stroke="#10b981" stroke-width="2"/>
+                            <text x="191" y="34" text-anchor="middle" font-size="10" fill="#94a3b8" font-weight="bold">快適スコア</text>
+                            <text id="sim-comfort-score" x="191" y="59" text-anchor="middle" font-size="20" font-weight="900" fill="#34d399">86点</text>
+
+                            <rect x="136" y="80" width="110" height="54" rx="10" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+                            <text x="191" y="98" text-anchor="middle" font-size="9" fill="#94a3b8" font-weight="bold">処理スピード体感</text>
+                            <path id="sim-flow-line" d="M148,118 L234,118" stroke="#38bdf8" stroke-width="6" class="animate-flow"/>
+
+                            <rect x="258" y="14" width="108" height="120" rx="14" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/>
+                            <text x="312" y="42" text-anchor="middle" font-size="10" fill="#fde68a" font-weight="bold">1回の操作の</text>
+                            <text x="312" y="56" text-anchor="middle" font-size="10" fill="#fde68a" font-weight="bold">待ち時間</text>
+                            <text id="sim-wait-sec" x="312" y="94" text-anchor="middle" font-size="22" font-weight="900" fill="#facc15">0.4秒</text>
+                            <text id="sim-rank-label" x="312" y="118" text-anchor="middle" font-size="11" fill="#86efac" font-weight="bold">サクサク！</text>
+                        </svg>
+
+                        <div class="flex flex-wrap justify-center gap-2 text-xs">
+                            <button type="button" onclick="setPcPreset(5, 3, 2)" class="bg-sky-400 hover:bg-sky-300 text-slate-950 font-black px-3 py-1.5 rounded-xl">
+                                📚 調べ学習 (標準)
+                            </button>
+                            <button type="button" onclick="setPcPreset(3, 12, 8)" class="bg-rose-500 hover:bg-rose-400 text-white font-black px-3 py-1.5 rounded-xl">
+                                🥵 タブ開きすぎ！
+                            </button>
+                            <button type="button" onclick="setPcPreset(9, 6, 7)" class="bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black px-3 py-1.5 rounded-xl">
+                                🎬 高性能PCで動画編集
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-6 flex flex-col justify-between gap-3">
+                        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-300 space-y-2.5">
+                            <div>
+                                <div class="flex justify-between text-xs md:text-sm font-black text-blue-700">
+                                    <span>🧠 CPUの処理性能:</span>
+                                    <span id="sim-cpu-label">レベル 5</span>
+                                </div>
+                                <input type="range" id="sim-cpu-slider" min="1" max="10" step="1" value="5" class="w-full bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs md:text-sm font-black text-amber-700">
+                                    <span>📱 同時に開くアプリ・タブ数:</span>
+                                    <span id="sim-app-label">3 個</span>
+                                </div>
+                                <input type="range" id="sim-app-slider" min="1" max="15" step="1" value="3" class="w-full bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs md:text-sm font-black text-rose-700">
+                                    <span>🎞️ 扱うデータの重さ（文字→高画質動画）:</span>
+                                    <span id="sim-data-label">重さ 2</span>
+                                </div>
+                                <input type="range" id="sim-data-slider" min="1" max="10" step="1" value="2" class="w-full bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex-grow flex flex-col justify-center">
+                            <div class="text-xs font-bold text-slate-600 text-center mb-1">📈 同時に開くアプリ数が増えたときのCPU負荷予測（%）</div>
+                            <div class="h-36 relative">
+                                <canvas id="sim-load-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== SLIDE 11 / 12: 【理解度チェック】1問ずつ出題・4択クイズ ===== -->
+        <section id="slide-10" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-5">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 11 / 12</span>
+                    <span class="bg-amber-50 text-amber-800 border border-amber-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">理解度チェック（全4問）</span>
+                </div>
+
+                <div>
+                    <h2 class="text-2xl md:text-3xl font-black text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-question text-blue-600"></i> 今日の<ruby>理解度<rt>りかいど</rt></ruby>チェック（4択クイズ）
+                    </h2>
+                    <p class="text-xs md:text-sm text-slate-500 font-bold mt-1">
+                        学習した内容から全4問を1問ずつ出題！全問正解を目指してチャレンジしよう！
+                    </p>
+                </div>
+
+                <!-- 1問ずつ表示するクイズコンテナ -->
+                <div id="quiz-container" class="space-y-4"></div>
+            </div>
+        </section>
+
+        <!-- ===== SLIDE 12 / 12: 【まとめ】定着チェック ＆ ハードウェアパズル ===== -->
+        <section id="slide-11" class="slide-container hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-md space-y-5">
+                <div class="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <span class="text-blue-600 font-bold tracking-wider text-sm md:text-base">SLIDE 12 / 12</span>
+                    <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs md:text-sm px-3 py-1 rounded-full font-bold">まとめ・ふり返り</span>
+                </div>
+                <h2 class="text-2xl md:text-3xl font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-flag-checkered text-emerald-600"></i> 今日のまとめ ＆ <ruby>定着<rt>ていちゃく</rt></ruby>チェック
+                </h2>
+
+                <div class="grid md:grid-cols-3 gap-4">
+                    <div class="bg-blue-50/60 border-2 border-blue-200 p-4 rounded-2xl space-y-1.5">
+                        <span class="bg-blue-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full">まとめ ①</span>
+                        <h3 class="font-black text-slate-900 text-base md:text-lg">ハードウェアのしくみ</h3>
+                        <p class="text-xs md:text-sm text-slate-700 leading-relaxed">
+                            本体・周辺装置のこと。中心の<strong>CPU</strong>と、<strong>入力装置・出力装置</strong>が連携して動きます。
+                        </p>
+                    </div>
+                    <div class="bg-amber-50/60 border-2 border-amber-200 p-4 rounded-2xl space-y-1.5">
+                        <span class="bg-amber-500 text-white text-xs font-black px-2.5 py-0.5 rounded-full">まとめ ②</span>
+                        <h3 class="font-black text-slate-900 text-base md:text-lg">ソフトウェアの2種類</h3>
+                        <p class="text-xs md:text-sm text-slate-700 leading-relaxed">
+                            最初に動く土台の<strong>基本ソフト（OS）</strong>と、目的の作業をする<strong>アプリ</strong>に分かれます。
+                        </p>
+                    </div>
+                    <div class="bg-emerald-50/60 border-2 border-emerald-200 p-4 rounded-2xl space-y-1.5">
+                        <span class="bg-emerald-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full">まとめ ③</span>
+                        <h3 class="font-black text-slate-900 text-base md:text-lg"><ruby>情報化社会<rt>じょうほうかしゃかい</rt></ruby>で<ruby>活<rt>い</rt></ruby>かす力</h3>
+                        <p class="text-xs md:text-sm text-slate-700 leading-relaxed">
+                            仕組みを知ると、トラブルの原因切り分けや機器・アプリ選びが上手になり、使いこなせます。
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 p-4 rounded-2xl border-2 border-slate-200 space-y-2.5">
+                    <p class="text-sm font-bold text-slate-700">
+                        👇 <ruby>理解<rt>りかい</rt></ruby>できた<ruby>項目<rt>こうもく</rt></ruby>を<strong>タップしてチェック</strong>しよう！
+                    </p>
+                    <div class="grid sm:grid-cols-2 gap-2.5">
+                        <button type="button" onclick="toggleCheckItem(this)" class="check-item text-left bg-white hover:bg-emerald-50 border-2 border-slate-300 rounded-xl p-3 font-bold text-slate-800 flex items-center gap-3 transition text-xs md:text-sm">
+                            <i class="fa-regular fa-square text-xl text-slate-400 check-icon"></i>
+                            <span>① 情報機器・通信・セキュリティの技術を学ぶメリットがわかる</span>
+                        </button>
+                        <button type="button" onclick="toggleCheckItem(this)" class="check-item text-left bg-white hover:bg-emerald-50 border-2 border-slate-300 rounded-xl p-3 font-bold text-slate-800 flex items-center gap-3 transition text-xs md:text-sm">
+                            <i class="fa-regular fa-square text-xl text-slate-400 check-icon"></i>
+                            <span>② ハードウェアとソフトウェアの違いを説明できる</span>
+                        </button>
+                        <button type="button" onclick="toggleCheckItem(this)" class="check-item text-left bg-white hover:bg-emerald-50 border-2 border-slate-300 rounded-xl p-3 font-bold text-slate-800 flex items-center gap-3 transition text-xs md:text-sm">
+                            <i class="fa-regular fa-square text-xl text-slate-400 check-icon"></i>
+                            <span>③ CPUの役割と、入力装置・出力装置の例を挙げられる</span>
+                        </button>
+                        <button type="button" onclick="toggleCheckItem(this)" class="check-item text-left bg-white hover:bg-emerald-50 border-2 border-slate-300 rounded-xl p-3 font-bold text-slate-800 flex items-center gap-3 transition text-xs md:text-sm">
+                            <i class="fa-regular fa-square text-xl text-slate-400 check-icon"></i>
+                            <span>④ 基本ソフト(OS)とアプリの違いがわかる</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Chromebookキーボード・タッチ用補助ボタン -->
-                <div class="w-full grid grid-cols-3 gap-2 mt-2">
-                    <button type="button" onclick="nudgeDropper(-28)" class="bg-white hover:bg-slate-100 active:scale-95 border-2 border-slate-300 rounded-xl py-2.5 font-black text-slate-700 text-sm shadow-sm">
-                        ◀ 左へ
-                    </button>
-                    <button type="button" onclick="triggerDrop()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl py-2.5 font-black text-sm shadow">
-                        ⬇ 落とす
-                    </button>
-                    <button type="button" onclick="nudgeDropper(28)" class="bg-white hover:bg-slate-100 active:scale-95 border-2 border-slate-300 rounded-xl py-2.5 font-black text-slate-700 text-sm shadow-sm">
-                        右へ ▶
-                    </button>
-                </div>
-            </div>
-        </div>
+                <!-- まとめの導線バナー（ハードウェアパズル＋復習メニュー） -->
+                <div class="bg-gradient-to-r from-blue-600 to-indigo-600 p-5 rounded-2xl text-white shadow-lg space-y-4">
+                    <div class="bg-white/15 border-2 border-yellow-300/80 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <span class="inline-block text-xs font-black bg-yellow-400 text-slate-950 px-3 py-0.5 rounded-full">
+                                🧩 今日の学習をさらに深めよう！
+                            </span>
+                            <h3 class="text-lg md:text-xl font-black">ハードウェアパズルに挑戦しよう！</h3>
+                            <p class="text-xs md:text-sm text-blue-100 font-bold">
+                                今日学んだパソコン内部のパーツや装置をパズルで組み立てて、しくみをマスターしよう！
+                            </p>
+                        </div>
+                        <a href="https://y05248266-create.github.io/ha-douxea/" target="_blank" rel="noopener noreferrer" onclick="playSound(800)" class="bg-yellow-400 hover:bg-yellow-300 active:scale-95 text-slate-950 font-black px-6 py-3.5 rounded-xl text-sm md:text-base shadow-md transition flex items-center justify-center gap-2 shrink-0">
+                            <i class="fa-solid fa-puzzle-piece text-lg"></i>
+                            <span>ハードウェアパズルを開く</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                        </a>
+                    </div>
 
-        <!-- 右カラム：最新解説カード＆ハードウェア図鑑（4列） -->
-        <div class="lg:col-span-4 flex flex-col gap-3 order-3">
-            <!-- 最新の合体解説カード -->
-            <div id="latest-explain-card" class="bg-white rounded-2xl p-4 border-2 border-blue-400 shadow-md space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="bg-blue-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full">
-                        <i class="fa-solid fa-lightbulb"></i> ハードウェア解説
-                    </span>
-                    <span id="explain-category-badge" class="text-[11px] font-black px-2.5 py-0.5 rounded-full border bg-orange-100 text-orange-800 border-orange-300">
-                        出力装置
-                    </span>
-                </div>
-
-                <div class="flex items-center gap-3">
-                    <canvas id="explain-preview-canvas" width="68" height="68" class="w-16 h-16 shrink-0 rounded-2xl bg-slate-50 border border-slate-200"></canvas>
-                    <div class="min-w-0">
-                        <div id="explain-level-tag" class="text-[11px] font-black text-blue-600">Lv0 / 11（基本 10pt）</div>
-                        <h3 id="explain-title" class="text-base sm:text-lg font-black text-slate-900 leading-tight">
-                            イヤホン
-                        </h3>
+                    <div class="grid sm:grid-cols-3 gap-2.5">
+                        <button type="button" onclick="goToSlide(8)" class="bg-white/15 hover:bg-white/25 border border-white/30 text-white p-3 rounded-xl font-bold text-left transition card-interactive">
+                            <div class="text-xs text-amber-300 font-black">体験ラボ①</div>
+                            <div class="text-sm font-black mt-0.5">⚡ 入出力フローを復習</div>
+                        </button>
+                        <button type="button" onclick="goToSlide(9)" class="bg-white/15 hover:bg-white/25 border border-white/30 text-white p-3 rounded-xl font-bold text-left transition card-interactive">
+                            <div class="text-xs text-emerald-300 font-black">体験ラボ②</div>
+                            <div class="text-sm font-black mt-0.5">📈 PC性能シミュレーター</div>
+                        </button>
+                        <button type="button" onclick="goToSlide(0)" class="bg-white/15 hover:bg-white/25 border border-white/30 text-white p-3 rounded-xl font-bold text-left transition card-interactive">
+                            <div class="text-xs text-sky-200 font-black">ナビゲーション</div>
+                            <div class="text-sm font-black mt-0.5">🔄 最初のスライドに戻る</div>
+                        </button>
                     </div>
                 </div>
-
-                <p id="explain-desc" class="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed bg-blue-50/70 p-3 rounded-xl border border-blue-200">
-                    コンピュータからの電気信号を音に変え、耳元で直接聞くための出力装置です。
-                </p>
             </div>
+        </section>
 
-            <!-- ハードウェア図鑑（12種・分類フィルタ付き） -->
-            <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 shadow-sm space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-xs font-black text-slate-700 flex items-center gap-1.5">
-                        <i class="fa-solid fa-book-open text-emerald-600"></i> ハードウェア図鑑（12種）
-                    </h3>
-                    <span id="unlocked-count-badge" class="text-xs font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        1 / 12 解放
-                    </span>
-                </div>
-
-                <!-- 分類フィルタボタン -->
-                <div class="grid grid-cols-3 gap-1.5 text-[11px] font-black">
-                    <button type="button" id="filter-all" onclick="setEncyclopediaFilter('all')" class="py-1.5 rounded-lg border-2 bg-slate-800 text-white border-slate-800 transition">
-                        すべて (12)
-                    </button>
-                    <button type="button" id="filter-input" onclick="setEncyclopediaFilter('入力装置')" class="py-1.5 rounded-lg border-2 bg-white text-blue-700 border-blue-200 hover:bg-blue-50 transition">
-                        入力装置 (6)
-                    </button>
-                    <button type="button" id="filter-output" onclick="setEncyclopediaFilter('出力装置')" class="py-1.5 rounded-lg border-2 bg-white text-orange-700 border-orange-200 hover:bg-orange-50 transition">
-                        出力装置 (6)
-                    </button>
-                </div>
-
-                <div id="encyclopedia-list" class="space-y-1.5 text-xs max-h-[300px] overflow-y-auto pr-1 custom-scrollbar">
-                    <!-- JSで動的生成 -->
-                </div>
-
-                <!-- 記録リセットボタン（モーダル確認付き） -->
-                <div class="pt-1.5 border-t border-slate-100 flex justify-end">
-                    <button type="button" onclick="openResetDataModal()" class="text-[11px] font-bold text-slate-400 hover:text-rose-600 flex items-center gap-1 transition">
-                        <i class="fa-solid fa-trash-can"></i> ベスト記録・図鑑を初期化
-                    </button>
-                </div>
-            </div>
-        </div>
     </main>
 
-    <!-- ==================== 遊び方モーダル ==================== -->
-    <div id="help-modal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 border-2 border-slate-200 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-                <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
-                    <i class="fa-solid fa-gamepad text-blue-600"></i> ハードウェア・合体パズルの遊び方
-                </h2>
-                <button type="button" onclick="closeHelpModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-black leading-none">&times;</button>
-            </div>
-            <ul class="space-y-2 text-sm text-slate-700 font-bold">
-                <li>1️⃣ 画面をタップ（またはクリック）すると、上からハードウェアが落ちてきます。キーボードの <kbd class="px-1.5 py-0.5 bg-slate-100 border rounded text-xs">←</kbd> <kbd class="px-1.5 py-0.5 bg-slate-100 border rounded text-xs">→</kbd> <kbd class="px-1.5 py-0.5 bg-slate-100 border rounded text-xs">Space</kbd> でも操作できます。</li>
-                <li>2️⃣ <strong>同じハードウェア同士</strong>がぶつかると合体して進化！全12種（入力装置6種・出力装置6種）を制覇しよう。</li>
-                <li>3️⃣ 最大の<strong>「大型プロジェクター（Lv11）」同士</strong>を合体させると大爆発して消滅し、<strong>+5,000点ボーナス</strong>が入ります！</li>
-                <li>4️⃣ <strong>2.2秒以内</strong>に連続で合体させるとコンボ倍率がアップ（最大 <code>x3.0</code>）！高難度の全11称号を狙いましょう。</li>
-                <li>5️⃣ 上の赤い点線（デッドライン）を超えて積み上がるとゲームオーバーです。</li>
-            </ul>
+    <!-- ==================== 固定フッター ==================== -->
+    <footer class="bg-white/95 backdrop-blur border-t-2 border-slate-200 px-4 py-3 sticky bottom-0 z-40 shadow-md">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <button id="prev-btn" onclick="prevSlide()" class="bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-bold px-5 py-3.5 rounded-xl text-base border-2 border-slate-300 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 shrink-0">
+                <i class="fa-solid fa-chevron-left"></i> <span>前へ</span>
+            </button>
 
-            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5">
-                <div class="text-xs font-black text-slate-600">分類カラーの見分け方</div>
-                <div class="flex flex-wrap gap-2 text-xs font-black">
-                    <span class="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 border border-blue-300">入力装置（青系）：情報をコンピュータへ送る</span>
-                    <span class="px-2.5 py-1 rounded-full bg-orange-100 text-orange-800 border border-orange-300">出力装置（オレンジ/赤系）：結果を人へ伝える</span>
+            <div class="flex-1 max-w-md mx-2">
+                <div class="flex justify-between text-xs md:text-sm text-slate-600 font-bold mb-1">
+                    <span>学習の進み具合</span>
+                    <span id="slide-num-indicator">1 / 12</span>
+                </div>
+                <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                    <div id="progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 8.33%;"></div>
                 </div>
             </div>
 
-            <button type="button" onclick="closeHelpModal()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-3 rounded-xl text-sm shadow transition">
-                わかった！ゲームに戻る
+            <button id="next-btn" onclick="nextSlide()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-black px-8 md:px-10 py-3.5 rounded-xl text-base md:text-lg transition shadow-lg flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed shrink-0">
+                <span>次へ</span> <i class="fa-solid fa-chevron-right"></i>
             </button>
         </div>
-    </div>
+    </footer>
 
-    <!-- ==================== データ初期化確認モーダル（alert/confirm不使用） ==================== -->
-    <div id="reset-data-modal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-6 border-2 border-slate-200 shadow-xl space-y-4 text-center">
-            <div class="w-12 h-12 mx-auto rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-xl">
-                <i class="fa-solid fa-triangle-exclamation"></i>
-            </div>
-            <h3 class="text-lg font-black text-slate-900">保存データを初期化しますか？</h3>
-            <p class="text-xs font-bold text-slate-600 leading-relaxed">
-                ベストスコアと「ハードウェア図鑑」の解放状況が初期状態に戻ります。
-            </p>
-            <div class="grid grid-cols-2 gap-2 pt-1">
-                <button type="button" onclick="closeResetDataModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-black py-2.5 rounded-xl text-sm transition">
-                    キャンセル
-                </button>
-                <button type="button" onclick="confirmResetSavedData()" class="bg-rose-600 hover:bg-rose-700 text-white font-black py-2.5 rounded-xl text-sm shadow transition">
-                    初期化する
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ==================== JavaScript ==================== -->
+    <!-- ==================== JavaScript メインロジック ==================== -->
     <script>
-        // ============================================================
-        // 1. 全12種のハードウェア定義（入力装置6種・出力装置6種）
-        // ============================================================
-        const HARDWARE_LEVELS = [
-            {
-                level: 0,
-                shortName: 'イヤホン',
-                name: 'イヤホン',
-                category: '出力装置',
-                badgeClass: 'bg-orange-100 text-orange-800 border-orange-300',
-                radius: 16,
-                bg: '#ffedd5',
-                border: '#ea580c',
-                text: '#7c2d12',
-                score: 10,
-                desc: 'コンピュータ内部の電気信号（音声データ）を振動板で音に変え、耳元で直接聞くための出力装置です。',
-                unlocked: true
-            },
-            {
-                level: 1,
-                shortName: 'マイク',
-                name: 'マイク',
-                category: '入力装置',
-                badgeClass: 'bg-blue-100 text-blue-800 border-blue-300',
-                radius: 20,
-                bg: '#e0f2fe',
-                border: '#0284c7',
-                text: '#0c4a6e',
-                score: 25,
-                desc: '人の声や周囲の音の空気の振動を電気信号に変換し、音声データとしてコンピュータへ取り込む入力装置です。',
-                unlocked: false
-            },
-            {
-                level: 2,
-                shortName: 'マウス',
-                name: 'マウス',
-                category: '入力装置',
-                badgeClass: 'bg-blue-100 text-blue-800 border-blue-300',
-                radius: 24,
-                bg: '#dbeafe',
-                border: '#2563eb',
-                text: '#1e3a8a',
-                score: 50,
-                desc: '手の移動量やボタンのクリック操作を検知し、画面上のポインタの位置や命令を伝える代表的な入力装置です。',
-                unlocked: false
-            },
-            {
-                level: 3,
-                shortName: 'カメラ',
-                name: 'Webカメラ',
-                category: '入力装置',
-                badgeClass: 'bg-blue-100 text-blue-800 border-blue-300',
-                radius: 28,
-                bg: '#e0e7ff',
-                border: '#4f46e5',
-                text: '#312e81',
-                score: 90,
-                desc: 'レンズから入った光を光センサーで電気信号に変え、写真や動画データとしてコンピュータへ送る入力装置です。',
-                unlocked: false
-            },
-            {
-                level: 4,
-                shortName: 'スピーカー',
-                name: 'スピーカー',
-                category: '出力装置',
-                badgeClass: 'bg-orange-100 text-orange-800 border-orange-300',
-                radius: 33,
-                bg: '#fed7aa',
-                border: '#c2410c',
-                text: '#431407',
-                score: 150,
-                desc: '音声データの電気信号を電磁石の力で振動させ、大きな音として周囲の空気へ伝える出力装置です。',
-                unlocked: false
-            },
-            {
-                level: 5,
-                shortName: 'ヘッドホン',
-                name: 'ヘッドホン',
-                category: '出力装置',
-                badgeClass: 'bg-orange-100 text-orange-800 border-orange-300',
-                radius: 38,
-                bg: '#fef3c7',
-                border: '#d97706',
-                text: '#78350f',
-                score: 240,
-                desc: '耳をすっぽり覆う大型の振動板で、周囲の雑音を抑えながら高音質な音を再生する出力装置です。',
-                unlocked: false
-            },
-            {
-                level: 6,
-                shortName: 'ペンタブ',
-                name: 'ペンタブレット',
-                category: '入力装置',
-                badgeClass: 'bg-blue-100 text-blue-800 border-blue-300',
-                radius: 43,
-                bg: '#cffafe',
-                border: '#0891b2',
-                text: '#164e63',
-                score: 360,
-                desc: '専用ペンの位置・傾き・筆圧を精密に読み取り、イラストや手書き文字をデータ化する入力装置です。',
-                unlocked: false
-            },
-            {
-                level: 7,
-                shortName: 'キーボード',
-                name: 'キーボード',
-                category: '入力装置',
-                badgeClass: 'bg-blue-100 text-blue-800 border-blue-300',
-                radius: 48,
-                bg: '#bae6fd',
-                border: '#0369a1',
-                text: '#082f49',
-                score: 520,
-                desc: '並んだキーを押すことで文字・数字・記号やショートカット命令を正確にコンピュータへ伝える入力装置です。',
-                unlocked: false
-            },
-            {
-                level: 8,
-                shortName: 'スキャナー',
-                name: 'スキャナー',
-                category: '入力装置',
-                badgeClass: 'bg-blue-100 text-blue-800 border-blue-300',
-                radius: 54,
-                bg: '#c7d2fe',
-                border: '#3730a3',
-                text: '#1e1b4b',
-                score: 750,
-                desc: '紙の写真や書類に光を当て、反射した光をセンサーで読み取ってデジタル画像データにする入力装置です。',
-                unlocked: false
-            },
-            {
-                level: 9,
-                shortName: 'プリンター',
-                name: 'プリンター',
-                category: '出力装置',
-                badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
-                radius: 60,
-                bg: '#fecaca',
-                border: '#dc2626',
-                text: '#7f1d1d',
-                score: 1100,
-                desc: 'コンピュータで作成した文書や写真データを、インクやトナーを使って紙に印刷する出力装置です。',
-                unlocked: false
-            },
-            {
-                level: 10,
-                shortName: 'モニター',
-                name: 'モニター',
-                category: '出力装置',
-                badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
-                radius: 66,
-                bg: '#fecdd3',
-                border: '#e11d48',
-                text: '#881337',
-                score: 1600,
-                desc: '赤・緑・青（光の三原色）の細かな画素を光らせ、処理結果を文字や映像として映し出す出力装置です。',
-                unlocked: false
-            },
-            {
-                level: 11,
-                shortName: 'プロジェクター',
-                name: '大型プロジェクター',
-                category: '出力装置',
-                badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
-                radius: 72,
-                bg: '#fda4af',
-                border: '#be123c',
-                text: '#4c0519',
-                score: 2500,
-                desc: '強い光とレンズを使って映像を大きく拡大し、スクリーンや黒板に投影して大勢で共有できる出力装置です。',
-                unlocked: false
-            }
-        ];
-
-        // ============================================================
-        // 2. 高難易度・全11段階称号ランクシステム
-        // ============================================================
-        const TITLE_RANKS = [
-            { rank: 0,  title: '🌱 見習いオペレーター',     reqLevel: 0,  reqScore: 0,      reqMerges: 0 },
-            { rank: 1,  title: '🔌 配線チャレンジャー',     reqLevel: 3,  reqScore: 500,    reqMerges: 0 },
-            { rank: 2,  title: '🖱️ デバイス入門者',         reqLevel: 4,  reqScore: 1500,   reqMerges: 15 },
-            { rank: 3,  title: '🎧 周辺機器マニア',         reqLevel: 5,  reqScore: 3500,   reqMerges: 30 },
-            { rank: 4,  title: '⌨️ インターフェース職人',   reqLevel: 6,  reqScore: 7000,   reqMerges: 55 },
-            { rank: 5,  title: '📷 入力デバイス達人',       reqLevel: 7,  reqScore: 12000,  reqMerges: 85 },
-            { rank: 6,  title: '🖨️ 出力デバイス達人',       reqLevel: 8,  reqScore: 19000,  reqMerges: 120 },
-            { rank: 7,  title: '🖥️ I/Oエンジニア',          reqLevel: 9,  reqScore: 28000,  reqMerges: 160 },
-            { rank: 8,  title: '📽️ システム設計士',         reqLevel: 10, reqScore: 42000,  reqMerges: 210 },
-            { rank: 9,  title: '🏆 ハードウェア・マスター', reqLevel: 11, reqScore: 65000,  reqMerges: 270 },
-            { rank: 10, title: '👑 伝説の入出力ゴッド',     reqLevel: 11, reqScore: 100000, reqMerges: 350 }
-        ];
-
-        // ============================================================
-        // 3. Web Audio API 効果音エンジン（初期状態は必ずOFF）
-        // ============================================================
-        let audioCtx = null;
-        let isSoundEnabled = false;
-
-        function ensureAudioContext() {
-            if (!isSoundEnabled) return null;
+        // ---------- 0. 効果音 (Web Audio API) ----------
+        const playSound = (freq = 440, type = 'sine', duration = 0.08) => {
             try {
-                if (!audioCtx) {
-                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                    audioCtx = new AudioContextClass();
-                }
-                if (audioCtx.state === 'suspended') {
-                    audioCtx.resume();
-                }
-                return audioCtx;
-            } catch (e) {
-                return null;
-            }
-        }
-
-        function playDropSound() {
-            const ctx = ensureAudioContext();
-            if (!ctx) return;
-            const now = ctx.currentTime;
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(340, now);
-            osc.frequency.exponentialRampToValueAtTime(160, now + 0.08);
-            gain.gain.setValueAtTime(0.13, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.09);
-        }
-
-        function playMergeSound(level, combo) {
-            const ctx = ensureAudioContext();
-            if (!ctx) return;
-            const now = ctx.currentTime;
-            const baseFreq = 320 + level * 52 + Math.min(combo, 6) * 35;
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(baseFreq, now);
-            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, now + 0.14);
-            gain.gain.setValueAtTime(0.18, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.17);
-        }
-
-        function playMaxExplosionSound() {
-            const ctx = ensureAudioContext();
-            if (!ctx) return;
-            const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
-            notes.forEach((freq, idx) => {
-                const now = ctx.currentTime + idx * 0.05;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(freq, now);
-                gain.gain.setValueAtTime(0.16, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
                 osc.connect(gain);
                 gain.connect(ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.28);
-            });
-        }
-
-        function playRankUpFanfare() {
-            const ctx = ensureAudioContext();
-            if (!ctx) return;
-            const notes = [523.25, 659.25, 783.99, 1046.5];
-            notes.forEach((freq, idx) => {
-                const now = ctx.currentTime + idx * 0.07;
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(freq, now);
-                gain.gain.setValueAtTime(0.15, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.25);
-            });
-        }
-
-        function playGameOverSound() {
-            const ctx = ensureAudioContext();
-            if (!ctx) return;
-            const notes = [440, 392, 349.23, 293.66];
-            notes.forEach((freq, idx) => {
-                const now = ctx.currentTime + idx * 0.14;
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(freq, now);
-                gain.gain.setValueAtTime(0.09, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.22);
-            });
-        }
-
-        function toggleSound() {
-            isSoundEnabled = !isSoundEnabled;
-            const btn = document.getElementById('sound-toggle-btn');
-            const textEl = document.getElementById('sound-text');
-            if (isSoundEnabled) {
-                btn.className = 'bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-300 text-emerald-800 font-bold px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 transition';
-                textEl.innerText = '🔊 音声ON';
-                ensureAudioContext();
-            } else {
-                btn.className = 'bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 text-slate-600 font-bold px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 transition';
-                textEl.innerText = '🔇 音声OFF';
-            }
-        }
-
-        // ============================================================
-        // 4. ゲーム状態・localStorage保存・物理エンジン設定
-        // ============================================================
-        const STORAGE_BEST_KEY = 'hw_io_puzzle_best_v1';
-        const STORAGE_UNLOCKED_KEY = 'hw_io_puzzle_unlocked_v1';
-
-        let score = 0;
-        let bestScore = 0;
-        let mergeCount = 0;
-        let highestLevel = 0;
-        let currentRankIndex = 0;
-        let currentDropLevel = 0;
-        let nextDropLevel = 1;
-        let dropperX = 190;
-        let canDrop = true;
-        let isGameOver = false;
-        let deadLineTimer = 0;
-        const DEAD_LINE_LIMIT = 80;
-
-        // 図鑑フィルタ状態
-        let encyclopediaFilter = 'all';
-
-        // 2.2秒以内の連続コンボシステム
-        let comboCount = 0;
-        let lastMergeTimestamp = 0;
-        let comboHideTimer = null;
-        const COMBO_WINDOW_MS = 2200;
-
-        // 合体エフェクト配列（波紋・フローティングスコア・爆発パーティクル）
-        let mergeEffects = [];
-        let burstParticles = [];
-
-        const { Engine, Render, Runner, World, Bodies, Events } = Matter;
-        let engine, render, runner;
-        const FIELD_WIDTH = 380;
-        const FIELD_HEIGHT = 500;
-        const DEAD_LINE_Y = 76;
-
-        function loadSavedData() {
-            try {
-                const savedBest = localStorage.getItem(STORAGE_BEST_KEY);
-                if (savedBest) {
-                    bestScore = parseInt(savedBest, 10) || 0;
-                    document.getElementById('best-score-val').innerText = bestScore.toLocaleString();
-                }
-                const savedUnlocked = localStorage.getItem(STORAGE_UNLOCKED_KEY);
-                if (savedUnlocked) {
-                    const unlockedArr = JSON.parse(savedUnlocked);
-                    if (Array.isArray(unlockedArr)) {
-                        unlockedArr.forEach((lvl) => {
-                            if (HARDWARE_LEVELS[lvl]) HARDWARE_LEVELS[lvl].unlocked = true;
-                        });
-                    }
-                }
+                osc.start();
+                osc.stop(ctx.currentTime + duration);
             } catch (e) {}
-        }
+        };
 
-        function saveBestScore() {
-            try {
-                localStorage.setItem(STORAGE_BEST_KEY, String(bestScore));
-            } catch (e) {}
-        }
 
-        function saveUnlockedData() {
-            try {
-                const unlockedLevels = HARDWARE_LEVELS.filter((h) => h.unlocked).map((h) => h.level);
-                localStorage.setItem(STORAGE_UNLOCKED_KEY, JSON.stringify(unlockedLevels));
-            } catch (e) {}
-        }
+        // ---------- 1. スライド切り替えロジック (全12スライド) ----------
+        let currentSlide = 0;
+        const totalSlides = 12;
 
-        function initPhysics() {
-            const wrapper = document.getElementById('game-canvas-wrapper');
-            const oldCanvas = wrapper.querySelector('canvas');
-            if (oldCanvas) oldCanvas.remove();
-            wrapper.classList.remove('is-danger');
-            document.getElementById('danger-meter-bar').style.width = '0%';
-            mergeEffects = [];
-            burstParticles = [];
-
-            engine = Engine.create();
-            engine.world.gravity.y = 1.05;
-
-            render = Render.create({
-                element: wrapper,
-                engine: engine,
-                options: {
-                    width: FIELD_WIDTH,
-                    height: FIELD_HEIGHT,
-                    wireframes: false,
-                    background: 'transparent'
-                }
-            });
-
-            // 壁と床
-            const wallOptions = { isStatic: true, friction: 0.4, restitution: 0.2, render: { visible: false } };
-            const ground = Bodies.rectangle(FIELD_WIDTH / 2, FIELD_HEIGHT + 20, FIELD_WIDTH + 40, 40, wallOptions);
-            const leftWall = Bodies.rectangle(-20, FIELD_HEIGHT / 2, 40, FIELD_HEIGHT * 2, wallOptions);
-            const rightWall = Bodies.rectangle(FIELD_WIDTH + 20, FIELD_HEIGHT / 2, 40, FIELD_HEIGHT * 2, wallOptions);
-            World.add(engine.world, [ground, leftWall, rightWall]);
-
-            // 衝突合体イベント
-            Events.on(engine, 'collisionStart', (event) => {
-                if (isGameOver) return;
-                const pairs = event.pairs;
-                const mergedBodies = new Set();
-
-                pairs.forEach((pair) => {
-                    const bodyA = pair.bodyA;
-                    const bodyB = pair.bodyB;
-
-                    if (
-                        bodyA.hwLevel !== undefined &&
-                        bodyB.hwLevel !== undefined &&
-                        bodyA.hwLevel === bodyB.hwLevel &&
-                        !bodyA.isMerged &&
-                        !bodyB.isMerged &&
-                        !mergedBodies.has(bodyA.id) &&
-                        !mergedBodies.has(bodyB.id)
-                    ) {
-                        const lvl = bodyA.hwLevel;
-                        bodyA.isMerged = true;
-                        bodyB.isMerged = true;
-                        mergedBodies.add(bodyA.id);
-                        mergedBodies.add(bodyB.id);
-
-                        const midX = (bodyA.position.x + bodyB.position.x) / 2;
-                        const midY = (bodyA.position.y + bodyB.position.y) / 2;
-
-                        World.remove(engine.world, [bodyA, bodyB]);
-
-                        if (lvl < HARDWARE_LEVELS.length - 1) {
-                            // 通常進化（Lv0〜Lv10 → Lv1〜Lv11）
-                            const nextLvl = lvl + 1;
-                            const newBody = createHardwareBody(midX, midY, nextLvl);
-                            World.add(engine.world, newBody);
-                            onHardwareMerged(nextLvl, midX, midY, false);
-                        } else {
-                            // Lv11（大型プロジェクター）同士の合体：大爆発＆消滅＆+5,000点ボーナス！
-                            onHardwareMerged(lvl, midX, midY, true);
-                        }
-                    }
-                });
-            });
-
-            // カスタム描画
-            Events.on(render, 'afterRender', () => {
-                const ctx = render.context;
-
-                // 落下ガイド線と待機カプセル描画
-                if (canDrop && !isGameOver) {
-                    const hw = HARDWARE_LEVELS[currentDropLevel];
-                    const clampedX = Math.max(hw.radius + 6, Math.min(FIELD_WIDTH - hw.radius - 6, dropperX));
-
-                    ctx.save();
-                    ctx.beginPath();
-                    ctx.setLineDash([5, 5]);
-                    ctx.moveTo(clampedX, 38);
-                    ctx.lineTo(clampedX, FIELD_HEIGHT - 10);
-                    ctx.strokeStyle = 'rgba(37, 99, 235, 0.35)';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
-                    ctx.restore();
-
-                    drawHardwareCapsule(ctx, clampedX, 34, 0, hw);
-                }
-
-                // フィールド内のハードウェアボディ描画
-                const bodies = Matter.Composite.allBodies(engine.world);
-                bodies.forEach((b) => {
-                    if (b.hwLevel !== undefined) {
-                        const hw = HARDWARE_LEVELS[b.hwLevel];
-                        drawHardwareCapsule(ctx, b.position.x, b.position.y, b.angle, hw);
-                    }
-                });
-
-                // 合体エフェクト＆パーティクル描画
-                updateAndDrawEffects(ctx);
-            });
-
-            // デッドライン判定＆警告点滅
-            Events.on(engine, 'afterUpdate', () => {
-                if (isGameOver) return;
-                const bodies = Matter.Composite.allBodies(engine.world);
-                let overLine = false;
-                let nearLine = false;
-
-                for (const b of bodies) {
-                    if (b.hwLevel !== undefined && !b.isJustDropped) {
-                        const topY = b.position.y - HARDWARE_LEVELS[b.hwLevel].radius;
-                        if (topY < DEAD_LINE_Y && Math.abs(b.velocity.y) < 0.45) {
-                            overLine = true;
-                            nearLine = true;
-                            break;
-                        } else if (topY < DEAD_LINE_Y + 34 && Math.abs(b.velocity.y) < 0.8) {
-                            nearLine = true;
-                        }
-                    }
-                }
-
-                const wrapperEl = document.getElementById('game-canvas-wrapper');
-                const meterBar = document.getElementById('danger-meter-bar');
-                if (overLine) {
-                    wrapperEl.classList.add('is-danger');
-                    deadLineTimer++;
-                    const pct = Math.min(100, Math.round((deadLineTimer / DEAD_LINE_LIMIT) * 100));
-                    meterBar.style.width = `${pct}%`;
-                    if (deadLineTimer > DEAD_LINE_LIMIT) {
-                        triggerGameOver();
-                    }
-                } else {
-                    deadLineTimer = Math.max(0, deadLineTimer - 2);
-                    const pct = Math.min(100, Math.round((deadLineTimer / DEAD_LINE_LIMIT) * 100));
-                    meterBar.style.width = `${pct}%`;
-                    if (nearLine) {
-                        wrapperEl.classList.add('is-danger');
-                    } else {
-                        wrapperEl.classList.remove('is-danger');
-                    }
-                }
-            });
-
-            Render.run(render);
-            runner = Runner.create();
-            Runner.run(runner, engine);
-        }
-
-        // ============================================================
-        // 5. 全12種オリジナルCanvas 2Dイラスト描画
-        // ============================================================
-        function drawRoundedRect(ctx, x, y, w, h, r) {
-            const radius = Math.min(r, w / 2, h / 2);
-            ctx.beginPath();
-            ctx.moveTo(x + radius, y);
-            ctx.arcTo(x + w, y, x + w, y + h, radius);
-            ctx.arcTo(x + w, y + h, x, y + h, radius);
-            ctx.arcTo(x, y + h, x, y, radius);
-            ctx.arcTo(x, y, x + w, y, radius);
-            ctx.closePath();
-        }
-
-        function drawHardwareCapsule(ctx, x, y, angle, hw) {
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate(angle);
-
-            const r = hw.radius;
-
-            // 外円（カプセル本体）
-            ctx.beginPath();
-            ctx.arc(0, 0, r, 0, Math.PI * 2);
-            ctx.fillStyle = hw.bg;
-            ctx.fill();
-            ctx.lineWidth = hw.level >= 9 ? 3.2 : 2.4;
-            ctx.strokeStyle = hw.border;
-            ctx.stroke();
-
-            // 光沢ハイライト
-            ctx.beginPath();
-            ctx.arc(0, -r * 0.12, r * 0.82, Math.PI * 1.15, Math.PI * 1.85);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
-            ctx.lineWidth = Math.max(1.4, r * 0.075);
-            ctx.lineCap = 'round';
-            ctx.stroke();
-
-            // 各ハードウェアのベクターイラスト（少し上寄り）
-            ctx.save();
-            ctx.translate(0, -r * 0.19);
-            drawHardwareVector(ctx, hw.level, r * 0.56);
-            ctx.restore();
-
-            // 下部のピル型背景＋略称ラベル
-            const fontSize = Math.max(7.2, Math.min(12.5, Math.round(r * 0.23)));
-            ctx.font = `900 ${fontSize}px "Noto Sans JP", sans-serif`;
-            const textWidth = ctx.measureText(hw.shortName).width;
-            const pillW = Math.min(r * 1.72, textWidth + 8);
-            const pillH = fontSize + 4;
-            const pillY = r * 0.57 - pillH / 2;
-
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-            drawRoundedRect(ctx, -pillW / 2, pillY, pillW, pillH, pillH / 2);
-            ctx.fill();
-
-            ctx.fillStyle = hw.text;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(hw.shortName, 0, r * 0.57 + 0.5);
-
-            ctx.restore();
-        }
-
-        function drawHardwareVector(ctx, level, s) {
-            switch (level) {
-                case 0: // Lv0: イヤホン [出力]
-                    ctx.strokeStyle = '#ea580c';
-                    ctx.lineWidth = 1.6;
-                    ctx.beginPath();
-                    ctx.moveTo(-s * 0.36, -s * 0.1);
-                    ctx.quadraticCurveTo(-s * 0.36, s * 0.52, 0, s * 0.52);
-                    ctx.quadraticCurveTo(s * 0.36, s * 0.52, s * 0.36, -s * 0.1);
-                    ctx.moveTo(0, s * 0.52);
-                    ctx.lineTo(0, s * 0.8);
-                    ctx.stroke();
-                    // 左右イヤホン
-                    [-1, 1].forEach((dir) => {
-                        ctx.fillStyle = '#ffffff';
-                        ctx.strokeStyle = '#c2410c';
-                        ctx.lineWidth = 1.4;
-                        ctx.beginPath();
-                        ctx.arc(dir * s * 0.38, -s * 0.3, s * 0.25, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.stroke();
-                        ctx.fillStyle = '#f97316';
-                        ctx.beginPath();
-                        ctx.arc(dir * s * 0.52, -s * 0.3, s * 0.12, 0, Math.PI * 2);
-                        ctx.fill();
-                    });
-                    break;
-
-                case 1: // Lv1: マイク [入力]
-                    ctx.strokeStyle = '#0369a1';
-                    ctx.lineWidth = 1.6;
-                    ctx.beginPath();
-                    ctx.moveTo(0, s * 0.44);
-                    ctx.lineTo(0, s * 0.78);
-                    ctx.moveTo(-s * 0.36, s * 0.78);
-                    ctx.lineTo(s * 0.36, s * 0.78);
-                    ctx.stroke();
-                    ctx.fillStyle = '#334155';
-                    drawRoundedRect(ctx, -s * 0.16, s * 0.04, s * 0.32, s * 0.46, 3);
-                    ctx.fill();
-                    ctx.fillStyle = '#38bdf8';
-                    ctx.strokeStyle = '#0c4a6e';
-                    ctx.lineWidth = 1.4;
-                    drawRoundedRect(ctx, -s * 0.32, -s * 0.72, s * 0.64, s * 0.82, s * 0.32);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.strokeStyle = '#0284c7';
-                    ctx.lineWidth = 1;
-                    ctx.beginPath();
-                    ctx.moveTo(-s * 0.28, -s * 0.42);
-                    ctx.lineTo(s * 0.28, -s * 0.42);
-                    ctx.moveTo(-s * 0.28, -s * 0.2);
-                    ctx.lineTo(s * 0.28, -s * 0.2);
-                    ctx.stroke();
-                    break;
-
-                case 2: // Lv2: マウス [入力]
-                    ctx.fillStyle = '#ffffff';
-                    ctx.strokeStyle = '#2563eb';
-                    ctx.lineWidth = 1.5;
-                    drawRoundedRect(ctx, -s * 0.5, -s * 0.72, s * 1.0, s * 1.44, s * 0.48);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.beginPath();
-                    ctx.moveTo(-s * 0.48, -s * 0.1);
-                    ctx.lineTo(s * 0.48, -s * 0.1);
-                    ctx.moveTo(0, -s * 0.72);
-                    ctx.lineTo(0, -s * 0.1);
-                    ctx.stroke();
-                    ctx.fillStyle = '#3b82f6';
-                    drawRoundedRect(ctx, -s * 0.1, -s * 0.5, s * 0.2, s * 0.3, 3);
-                    ctx.fill();
-                    break;
-
-                case 3: // Lv3: Webカメラ [入力]
-                    ctx.fillStyle = '#334155';
-                    drawRoundedRect(ctx, -s * 0.48, s * 0.44, s * 0.96, s * 0.24, 3);
-                    ctx.fill();
-                    ctx.fillRect(-s * 0.14, s * 0.24, s * 0.28, s * 0.22);
-                    ctx.fillStyle = '#1e293b';
-                    ctx.strokeStyle = '#4f46e5';
-                    ctx.lineWidth = 1.6;
-                    ctx.beginPath();
-                    ctx.arc(0, -s * 0.16, s * 0.56, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.fillStyle = '#6366f1';
-                    ctx.beginPath();
-                    ctx.arc(0, -s * 0.16, s * 0.3, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.fillStyle = '#0f172a';
-                    ctx.beginPath();
-                    ctx.arc(0, -s * 0.16, s * 0.15, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.fillStyle = '#ffffff';
-                    ctx.beginPath();
-                    ctx.arc(-s * 0.08, -s * 0.24, s * 0.06, 0, Math.PI * 2);
-                    ctx.fill();
-                    break;
-
-                case 4: // Lv4: スピーカー [出力]
-                    ctx.fillStyle = '#1e293b';
-                    ctx.strokeStyle = '#c2410c';
-                    ctx.lineWidth = 1.6;
-                    drawRoundedRect(ctx, -s * 0.56, -s * 0.76, s * 1.12, s * 1.52, 5);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.fillStyle = '#fb923c';
-                    ctx.beginPath();
-                    ctx.arc(0, -s * 0.36, s * 0.19, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.fillStyle = '#64748b';
-                    ctx.beginPath();
-                    ctx.arc(0, s * 0.24, s * 0.36, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.fillStyle = '#ea580c';
-                    ctx.beginPath();
-                    ctx.arc(0, s * 0.24, s * 0.17, 0, Math.PI * 2);
-                    ctx.fill();
-                    break;
-
-                case 5: // Lv5: ヘッドホン [出力]
-                    // ヘッドバンド（アーチ）
-                    ctx.strokeStyle = '#b45309';
-                    ctx.lineWidth = Math.max(3, s * 0.18);
-                    ctx.lineCap = 'round';
-                    ctx.beginPath();
-                    ctx.arc(0, s * 0.08, s * 0.66, Math.PI * 1.05, Math.PI * 1.95);
-                    ctx.stroke();
-                    // 左右のイヤーカップ
-                    [-1, 1].forEach((dir) => {
-                        ctx.fillStyle = '#1e293b';
-                        ctx.strokeStyle = '#d97706';
-                        ctx.lineWidth = 1.6;
-                        drawRoundedRect(ctx, dir * s * 0.66 - s * 0.2, -s * 0.08, s * 0.4, s * 0.72, 6);
-                        ctx.fill();
-                        ctx.stroke();
-                        ctx.fillStyle = '#fbbf24';
-                        drawRoundedRect(ctx, dir * s * 0.66 - s * 0.08, s * 0.04, s * 0.16, s * 0.48, 3);
-                        ctx.fill();
-                    });
-                    break;
-
-                case 6: // Lv6: ペンタブレット [入力]
-                    ctx.fillStyle = '#1e293b';
-                    ctx.strokeStyle = '#0891b2';
-                    ctx.lineWidth = 1.7;
-                    drawRoundedRect(ctx, -s * 0.88, -s * 0.56, s * 1.76, s * 1.12, 6);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.fillStyle = '#22d3ee';
-                    for (let i = 0; i < 4; i++) {
-                        ctx.fillRect(-s * 0.76, -s * 0.4 + i * s * 0.21, s * 0.14, s * 0.13);
-                    }
-                    ctx.strokeStyle = '#06b6d4';
-                    ctx.lineWidth = 1.2;
-                    ctx.strokeRect(-s * 0.52, -s * 0.42, s * 1.24, s * 0.84);
-                    // スタイラスペン
-                    ctx.save();
-                    ctx.translate(s * 0.15, 0);
-                    ctx.rotate(-Math.PI / 5);
-                    ctx.fillStyle = '#f8fafc';
-                    drawRoundedRect(ctx, -s * 0.55, -s * 0.08, s * 1.1, s * 0.16, 3);
-                    ctx.fill();
-                    ctx.restore();
-                    break;
-
-                case 7: // Lv7: キーボード [入力]
-                    ctx.fillStyle = '#ffffff';
-                    ctx.strokeStyle = '#0369a1';
-                    ctx.lineWidth = 1.6;
-                    drawRoundedRect(ctx, -s * 0.9, -s * 0.44, s * 1.8, s * 0.88, 5);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.fillStyle = '#0ea5e9';
-                    const cols = 6;
-                    const keyW = (s * 1.5) / cols;
-                    for (let row = 0; row < 2; row++) {
-                        for (let col = 0; col < cols; col++) {
-                            ctx.fillRect(-s * 0.75 + col * keyW + 1.5, -s * 0.31 + row * s * 0.25, keyW - 3, s * 0.17);
-                        }
-                    }
-                    ctx.fillStyle = '#0369a1';
-                    ctx.fillRect(-s * 0.4, s * 0.2, s * 0.8, s * 0.15);
-                    break;
-
-                case 8: // Lv8: スキャナー [入力]
-                    ctx.fillStyle = '#334155';
-                    ctx.strokeStyle = '#3730a3';
-                    ctx.lineWidth = 1.6;
-                    drawRoundedRect(ctx, -s * 0.84, s * 0.12, s * 1.68, s * 0.48, 4);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.fillStyle = '#e0e7ff';
-                    ctx.fillRect(-s * 0.7, s * 0.02, s * 1.4, s * 0.14);
-                    ctx.fillStyle = '#38bdf8';
-                    ctx.fillRect(-s * 0.2, s * 0.02, s * 0.4, s * 0.14);
-                    ctx.fillStyle = '#6366f1';
-                    ctx.beginPath();
-                    ctx.moveTo(-s * 0.82, s * 0.12);
-                    ctx.lineTo(-s * 0.45, -s * 0.65);
-                    ctx.lineTo(s * 0.84, -s * 0.65);
-                    ctx.lineTo(s * 0.82, s * 0.02);
-                    ctx.closePath();
-                    ctx.fill();
-                    ctx.stroke();
-                    break;
-
-                case 9: // Lv9: プリンター [出力]
-                    ctx.fillStyle = '#f8fafc';
-                    ctx.strokeStyle = '#dc2626';
-                    ctx.lineWidth = 1.5;
-                    ctx.fillRect(-s * 0.44, -s * 0.78, s * 0.88, s * 0.42);
-                    ctx.strokeRect(-s * 0.44, -s * 0.78, s * 0.88, s * 0.42);
-                    ctx.fillStyle = '#334155';
-                    drawRoundedRect(ctx, -s * 0.84, -s * 0.38, s * 1.68, s * 0.76, 5);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.fillStyle = '#f87171';
-                    ctx.beginPath();
-                    ctx.arc(s * 0.56, -s * 0.16, s * 0.08, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(-s * 0.48, s * 0.16, s * 0.96, s * 0.58);
-                    ctx.strokeRect(-s * 0.48, s * 0.16, s * 0.96, s * 0.58);
-                    ctx.fillStyle = '#ef4444';
-                    ctx.fillRect(-s * 0.32, s * 0.3, s * 0.64, s * 0.08);
-                    ctx.fillRect(-s * 0.32, s * 0.46, s * 0.44, s * 0.08);
-                    break;
-
-                case 10: // Lv10: モニター [出力]
-                    ctx.fillStyle = '#881337';
-                    ctx.fillRect(-s * 0.16, s * 0.38, s * 0.32, s * 0.26);
-                    drawRoundedRect(ctx, -s * 0.46, s * 0.6, s * 0.92, s * 0.14, 3);
-                    ctx.fill();
-                    ctx.fillStyle = '#1e293b';
-                    ctx.strokeStyle = '#e11d48';
-                    ctx.lineWidth = 1.8;
-                    drawRoundedRect(ctx, -s * 0.88, -s * 0.64, s * 1.76, s * 1.04, 6);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.fillStyle = '#fb7185';
-                    drawRoundedRect(ctx, -s * 0.74, -s * 0.5, s * 1.48, s * 0.76, 3);
-                    ctx.fill();
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(-s * 0.56, -s * 0.32, s * 0.45, s * 0.4);
-                    ctx.fillRect(-s * 0.02, -s * 0.32, s * 0.58, s * 0.15);
-                    ctx.fillRect(-s * 0.02, -s * 0.08, s * 0.42, s * 0.15);
-                    break;
-
-                case 11: // Lv11: 大型プロジェクター [出力]
-                    const grad = ctx.createLinearGradient(s * 0.25, 0, s * 0.95, 0);
-                    grad.addColorStop(0, 'rgba(251, 191, 36, 0.88)');
-                    grad.addColorStop(1, 'rgba(251, 191, 36, 0.08)');
-                    ctx.fillStyle = grad;
-                    ctx.beginPath();
-                    ctx.moveTo(s * 0.25, -s * 0.18);
-                    ctx.lineTo(s * 0.95, -s * 0.64);
-                    ctx.lineTo(s * 0.95, s * 0.54);
-                    ctx.lineTo(s * 0.25, s * 0.18);
-                    ctx.closePath();
-                    ctx.fill();
-
-                    ctx.fillStyle = '#f8fafc';
-                    ctx.strokeStyle = '#be123c';
-                    ctx.lineWidth = 1.8;
-                    drawRoundedRect(ctx, -s * 0.86, -s * 0.38, s * 1.16, s * 0.74, 6);
-                    ctx.fill();
-                    ctx.stroke();
-
-                    ctx.fillStyle = '#94a3b8';
-                    for (let i = 0; i < 3; i++) {
-                        ctx.fillRect(-s * 0.7, -s * 0.2 + i * s * 0.14, s * 0.32, s * 0.07);
-                    }
-
-                    ctx.fillStyle = '#1e293b';
-                    ctx.beginPath();
-                    ctx.arc(s * 0.12, 0, s * 0.26, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.fillStyle = '#38bdf8';
-                    ctx.beginPath();
-                    ctx.arc(s * 0.12, 0, s * 0.16, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.fillStyle = '#ffffff';
-                    ctx.beginPath();
-                    ctx.arc(s * 0.07, -s * 0.06, s * 0.05, 0, Math.PI * 2);
-                    ctx.fill();
-                    break;
+        function goToSlide(index) {
+            if (index >= 0 && index < totalSlides) {
+                currentSlide = index;
+                updateSlideUI();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         }
 
-        function drawExplanationPreview(level) {
-            const canvas = document.getElementById('explain-preview-canvas');
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            const hw = HARDWARE_LEVELS[level];
-            const previewHw = Object.assign({}, hw, { radius: 28 });
-            drawHardwareCapsule(ctx, 34, 34, 0, previewHw);
-        }
-
-        // ============================================================
-        // 6. 合体エフェクト＆大爆発パーティクル演出
-        // ============================================================
-        function spawnMergeEffect(x, y, radius, text, color, isExplosion) {
-            mergeEffects.push({
-                x: x,
-                y: y,
-                radius: radius * 0.7,
-                maxRadius: isExplosion ? radius * 3.0 : radius * 2.2,
-                alpha: 1.0,
-                text: text,
-                color: color,
-                isExplosion: !!isExplosion
-            });
-
-            if (isExplosion) {
-                const colors = ['#f43f5e', '#fbbf24', '#38bdf8', '#a855f7', '#fb923c'];
-                for (let i = 0; i < 28; i++) {
-                    const ang = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.2;
-                    const spd = 2.5 + Math.random() * 5.5;
-                    burstParticles.push({
-                        x: x,
-                        y: y,
-                        vx: Math.cos(ang) * spd,
-                        vy: Math.sin(ang) * spd,
-                        size: 3 + Math.random() * 4,
-                        color: colors[i % colors.length],
-                        alpha: 1.0
-                    });
-                }
-            }
-        }
-
-        function updateAndDrawEffects(ctx) {
-            // 光のリング＆フローティングスコア
-            for (let i = mergeEffects.length - 1; i >= 0; i--) {
-                const ef = mergeEffects[i];
-                ef.radius += (ef.maxRadius - ef.radius) * 0.14;
-                ef.y -= 0.9;
-                ef.alpha -= ef.isExplosion ? 0.022 : 0.032;
-
-                if (ef.alpha <= 0) {
-                    mergeEffects.splice(i, 1);
-                    continue;
-                }
-
-                ctx.save();
-                ctx.globalAlpha = Math.max(0, ef.alpha);
-
-                ctx.beginPath();
-                ctx.arc(ef.x, ef.y, ef.radius, 0, Math.PI * 2);
-                ctx.strokeStyle = ef.color;
-                ctx.lineWidth = ef.isExplosion ? 5 : 3;
-                ctx.stroke();
-
-                ctx.font = ef.isExplosion ? '900 18px "Noto Sans JP", sans-serif' : '900 14px "Noto Sans JP", sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.lineWidth = 4;
-                ctx.strokeStyle = '#ffffff';
-                ctx.strokeText(ef.text, ef.x, ef.y - ef.radius * 0.38);
-                ctx.fillStyle = ef.color;
-                ctx.fillText(ef.text, ef.x, ef.y - ef.radius * 0.38);
-
-                ctx.restore();
-            }
-
-            // 爆発パーティクル
-            for (let i = burstParticles.length - 1; i >= 0; i--) {
-                const p = burstParticles[i];
-                p.x += p.vx;
-                p.y += p.vy;
-                p.vy += 0.12;
-                p.alpha -= 0.025;
-
-                if (p.alpha <= 0) {
-                    burstParticles.splice(i, 1);
-                    continue;
-                }
-
-                ctx.save();
-                ctx.globalAlpha = Math.max(0, p.alpha);
-                ctx.fillStyle = p.color;
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
-        }
-
-        // ============================================================
-        // 7. ボディ生成・ドロップ・コンボ・称号判定ロジック
-        // ============================================================
-        function createHardwareBody(x, y, level) {
-            const hw = HARDWARE_LEVELS[level];
-            const clampedX = Math.max(hw.radius + 4, Math.min(FIELD_WIDTH - hw.radius - 4, x));
-            const body = Bodies.circle(clampedX, y, hw.radius, {
-                restitution: 0.24,
-                friction: 0.3,
-                density: 0.002 * (level + 1),
-                render: { visible: false }
-            });
-            body.hwLevel = level;
-            body.isJustDropped = true;
-            body.isMerged = false;
-            setTimeout(() => {
-                body.isJustDropped = false;
-            }, 900);
-            return body;
-        }
-
-        function pickNextDropLevel() {
-            // Lv0〜Lv3から重み付きランダム出現
-            const pool = [0, 0, 0, 1, 1, 1, 2, 2, 3];
-            return pool[Math.floor(Math.random() * pool.length)];
-        }
-
-        function updateNextBadge() {
-            const hw = HARDWARE_LEVELS[nextDropLevel];
-            const badge = document.getElementById('next-unit-badge');
-            const nameEl = document.getElementById('next-unit-name');
-
-            badge.style.backgroundColor = hw.bg;
-            badge.style.color = hw.text;
-            badge.style.border = `1.5px solid ${hw.border}`;
-            nameEl.innerText = `Lv${hw.level} ${hw.shortName}`;
-        }
-
-        function triggerDrop() {
-            if (!canDrop || isGameOver) return;
-            canDrop = false;
-
-            playDropSound();
-
-            const body = createHardwareBody(dropperX, 34, currentDropLevel);
-            World.add(engine.world, body);
-
-            currentDropLevel = nextDropLevel;
-            nextDropLevel = pickNextDropLevel();
-            updateNextBadge();
-
-            setTimeout(() => {
-                canDrop = true;
-            }, 400);
-        }
-
-        function nudgeDropper(dx) {
-            if (isGameOver) return;
-            dropperX = Math.max(22, Math.min(FIELD_WIDTH - 22, dropperX + dx));
-        }
-
-        function getComboMultiplier(combo) {
-            if (combo <= 1) return 1.0;
-            if (combo === 2) return 1.2;
-            if (combo === 3) return 1.5;
-            if (combo === 4) return 2.0;
-            if (combo === 5) return 2.5;
-            return 3.0;
-        }
-
-        function onHardwareMerged(level, x, y, isMaxExplosion) {
-            const hw = HARDWARE_LEVELS[level];
-            const now = Date.now();
-
-            if (now - lastMergeTimestamp <= COMBO_WINDOW_MS) {
-                comboCount++;
-            } else {
-                comboCount = 1;
-            }
-            lastMergeTimestamp = now;
-
-            const multiplier = getComboMultiplier(comboCount);
-            const basePoints = isMaxExplosion ? 5000 : hw.score;
-            const gainedScore = Math.round(basePoints * multiplier);
-
-            mergeCount++;
-            score += gainedScore;
-
-            if (score > bestScore) {
-                bestScore = score;
-                document.getElementById('best-score-val').innerText = bestScore.toLocaleString();
-                saveBestScore();
-            }
-
-            document.getElementById('score-val').innerText = score.toLocaleString();
-            document.getElementById('merge-count-val').innerText = mergeCount.toLocaleString();
-
-            // コンボバッジ表示
-            const comboBadge = document.getElementById('combo-badge');
-            if (comboCount >= 2) {
-                comboBadge.innerText = `${comboCount} COMBO (x${multiplier.toFixed(1)})`;
-                comboBadge.classList.remove('hidden');
-                clearTimeout(comboHideTimer);
-                comboHideTimer = setTimeout(() => comboBadge.classList.add('hidden'), COMBO_WINDOW_MS);
-            } else {
-                comboBadge.classList.add('hidden');
-            }
-
-            // エフェクト＆効果音
-            if (isMaxExplosion) {
-                spawnMergeEffect(x, y, hw.radius, `💥 MAX BONUS +${gainedScore.toLocaleString()}`, '#e11d48', true);
-                playMaxExplosionSound();
-                if (typeof confetti === 'function') {
-                    confetti({ particleCount: 120, spread: 85, origin: { y: 0.55 } });
-                }
-            } else {
-                const scoreLabel = comboCount >= 2 ? `+${gainedScore.toLocaleString()} (x${multiplier.toFixed(1)})` : `+${gainedScore.toLocaleString()}`;
-                spawnMergeEffect(x, y, hw.radius, scoreLabel, hw.border, false);
-                playMergeSound(level, comboCount);
-            }
-
-            // 解説カード更新
-            showHardwareExplanation(level);
-
-            // 図鑑解放＆保存
-            if (!hw.unlocked) {
-                hw.unlocked = true;
-                saveUnlockedData();
-                renderEncyclopedia();
-                if (level >= 9 && typeof confetti === 'function') {
-                    confetti({ particleCount: 75, spread: 65, origin: { y: 0.6 } });
+        function updateSlideUI() {
+            for (let i = 0; i < totalSlides; i++) {
+                const slide = document.getElementById(`slide-${i}`);
+                if (slide) {
+                    slide.classList.add('hidden');
+                    slide.classList.remove('slide-active');
                 }
             }
 
-            if (level > highestLevel) {
-                highestLevel = level;
+            const activeSlide = document.getElementById(`slide-${currentSlide}`);
+            if (activeSlide) {
+                activeSlide.classList.remove('hidden');
+                setTimeout(() => activeSlide.classList.add('slide-active'), 10);
             }
 
-            evaluateAndUpdateTitleRank();
-        }
+            document.getElementById('slide-select').value = currentSlide;
+            document.getElementById('slide-num-indicator').innerText = `${currentSlide + 1} / ${totalSlides}`;
+            const progressPercent = ((currentSlide + 1) / totalSlides) * 100;
+            document.getElementById('progress-bar').style.width = `${progressPercent}%`;
 
-        function showHardwareExplanation(level) {
-            const hw = HARDWARE_LEVELS[level];
-            const card = document.getElementById('latest-explain-card');
-            card.classList.remove('animate-pop');
-            void card.offsetWidth;
-            card.classList.add('animate-pop');
+            document.getElementById('prev-btn').disabled = (currentSlide === 0);
+            document.getElementById('next-btn').disabled = (currentSlide === totalSlides - 1);
 
-            const catBadge = document.getElementById('explain-category-badge');
-            catBadge.innerText = hw.category;
-            catBadge.className = `text-[11px] font-black px-2.5 py-0.5 rounded-full border ${hw.badgeClass}`;
-
-            document.getElementById('explain-level-tag').innerText = `Lv${hw.level} / 11（基本 ${hw.score.toLocaleString()}pt）`;
-            document.getElementById('explain-title').innerText = hw.name;
-            document.getElementById('explain-desc').innerText = hw.desc;
-
-            drawExplanationPreview(level);
-        }
-
-        function evaluateAndUpdateTitleRank() {
-            let achievedIdx = 0;
-            for (let i = TITLE_RANKS.length - 1; i >= 0; i--) {
-                const r = TITLE_RANKS[i];
-                if (highestLevel >= r.reqLevel && score >= r.reqScore && mergeCount >= r.reqMerges) {
-                    achievedIdx = i;
-                    break;
-                }
+            if (currentSlide === 7 && !deviceCompareChartInstance) {
+                initDeviceCompareChart();
             }
-
-            const titleCard = document.getElementById('title-card');
-            if (achievedIdx > currentRankIndex) {
-                currentRankIndex = achievedIdx;
-                titleCard.classList.remove('animate-rank-up');
-                void titleCard.offsetWidth;
-                titleCard.classList.add('animate-rank-up');
-                playRankUpFanfare();
-                if (typeof confetti === 'function') {
-                    confetti({ particleCount: 90, spread: 75, origin: { y: 0.55 } });
-                }
-            } else {
-                currentRankIndex = achievedIdx;
-            }
-
-            const currentRank = TITLE_RANKS[currentRankIndex];
-            document.getElementById('rank-step-badge').innerText = `Rank ${currentRank.rank + 1} / ${TITLE_RANKS.length}`;
-            document.getElementById('current-title-text').innerText = currentRank.title;
-
-            const condListEl = document.getElementById('rank-conditions-list');
-
-            if (currentRankIndex < TITLE_RANKS.length - 1) {
-                const nextRank = TITLE_RANKS[currentRankIndex + 1];
-                const reqHw = HARDWARE_LEVELS[nextRank.reqLevel];
-                document.getElementById('next-title-name').innerText = nextRank.title;
-
-                const levelOk = highestLevel >= nextRank.reqLevel;
-                const scoreOk = score >= nextRank.reqScore;
-                const mergeOk = mergeCount >= nextRank.reqMerges;
-
-                let html = `
-                    <div class="flex items-center justify-between ${levelOk ? 'text-emerald-700' : 'text-rose-700'}">
-                        <span>${levelOk ? '✅' : '⬜'} Lv${reqHw.level}「${reqHw.shortName}」</span>
-                        <span>Lv${highestLevel} / Lv${nextRank.reqLevel}</span>
-                    </div>
-                    <div class="flex items-center justify-between ${scoreOk ? 'text-emerald-700' : 'text-rose-700'}">
-                        <span>${scoreOk ? '✅' : '⬜'} 累計スコア</span>
-                        <span>${score.toLocaleString()} / ${nextRank.reqScore.toLocaleString()}</span>
-                    </div>
-                `;
-
-                if (nextRank.reqMerges > 0) {
-                    html += `
-                        <div class="flex items-center justify-between ${mergeOk ? 'text-emerald-700' : 'text-rose-700'}">
-                            <span>${mergeOk ? '✅' : '⬜'} 累計合体回数</span>
-                            <span>${mergeCount} / ${nextRank.reqMerges}回</span>
-                        </div>
-                    `;
-                }
-                condListEl.innerHTML = html;
-
-                // 進捗バー計算
-                const pLevel = nextRank.reqLevel === 0 ? 1 : Math.min(1, highestLevel / nextRank.reqLevel);
-                const pScore = nextRank.reqScore === 0 ? 1 : Math.min(1, score / nextRank.reqScore);
-                const pMerge = nextRank.reqMerges === 0 ? 1 : Math.min(1, mergeCount / nextRank.reqMerges);
-                const divisor = nextRank.reqMerges > 0 ? 3 : 2;
-                const sum = nextRank.reqMerges > 0 ? (pLevel + pScore + pMerge) : (pLevel + pScore);
-                const totalPct = Math.min(100, Math.round((sum / divisor) * 100));
-
-                document.getElementById('rank-progress-pct').innerText = `${totalPct}%`;
-                document.getElementById('rank-progress-bar').style.width = `${totalPct}%`;
-            } else {
-                document.getElementById('next-title-name').innerText = '全11称号コンプリート！';
-                condListEl.innerHTML = `<div class="text-emerald-700 text-center py-1">🎉 最高峰「伝説の入出力ゴッド」に到達しました！</div>`;
-                document.getElementById('rank-progress-pct').innerText = '100%';
-                document.getElementById('rank-progress-bar').style.width = '100%';
+            if (currentSlide === 9 && !simLoadChartInstance) {
+                initSimLoadChart();
+                updatePcSim();
             }
         }
 
-        function renderEvolutionRoute() {
-            const container = document.getElementById('evolution-route-badges');
-            container.innerHTML = '';
-
-            HARDWARE_LEVELS.forEach((hw, idx) => {
-                const span = document.createElement('span');
-                span.className = 'px-1.5 py-0.5 rounded-full border';
-                span.style.backgroundColor = hw.bg;
-                span.style.borderColor = hw.border;
-                span.style.color = hw.text;
-                span.innerText = `${hw.level}.${hw.shortName}`;
-                container.appendChild(span);
-
-                if (idx < HARDWARE_LEVELS.length - 1) {
-                    const arrow = document.createElement('i');
-                    arrow.className = 'fa-solid fa-chevron-right text-[8px] text-slate-400';
-                    container.appendChild(arrow);
-                }
-            });
+        function nextSlide() {
+            if (currentSlide < totalSlides - 1) {
+                currentSlide++;
+                updateSlideUI();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
         }
 
-        function setEncyclopediaFilter(filter) {
-            encyclopediaFilter = filter;
-            const btnAll = document.getElementById('filter-all');
-            const btnIn = document.getElementById('filter-input');
-            const btnOut = document.getElementById('filter-output');
-
-            btnAll.className = filter === 'all'
-                ? 'py-1.5 rounded-lg border-2 bg-slate-800 text-white border-slate-800 transition'
-                : 'py-1.5 rounded-lg border-2 bg-white text-slate-600 border-slate-200 hover:bg-slate-50 transition';
-            btnIn.className = filter === '入力装置'
-                ? 'py-1.5 rounded-lg border-2 bg-blue-600 text-white border-blue-600 transition'
-                : 'py-1.5 rounded-lg border-2 bg-white text-blue-700 border-blue-200 hover:bg-blue-50 transition';
-            btnOut.className = filter === '出力装置'
-                ? 'py-1.5 rounded-lg border-2 bg-orange-600 text-white border-orange-600 transition'
-                : 'py-1.5 rounded-lg border-2 bg-white text-orange-700 border-orange-200 hover:bg-orange-50 transition';
-
-            renderEncyclopedia();
+        function prevSlide() {
+            if (currentSlide > 0) {
+                currentSlide--;
+                updateSlideUI();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
         }
-
-        function renderEncyclopedia() {
-            const list = document.getElementById('encyclopedia-list');
-            list.innerHTML = '';
-            const totalUnlocked = HARDWARE_LEVELS.filter((h) => h.unlocked).length;
-
-            HARDWARE_LEVELS.forEach((hw) => {
-                if (encyclopediaFilter !== 'all' && hw.category !== encyclopediaFilter) return;
-
-                const row = document.createElement('div');
-                if (hw.unlocked) {
-                    row.className = 'p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 cursor-pointer hover:bg-blue-50 transition';
-                    row.onclick = () => showHardwareExplanation(hw.level);
-                    row.innerHTML = `
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span class="w-8 h-6 shrink-0 rounded-lg flex items-center justify-center font-black text-[10px] border" style="background:${hw.bg}; border-color:${hw.border}; color:${hw.text};">
-                                Lv${hw.level}
-                            </span>
-                            <div class="min-w-0">
-                                <div class="font-black text-slate-900 truncate">${hw.name}</div>
-                                <span class="inline-block text-[10px] font-bold px-1.5 py-0 rounded border ${hw.badgeClass}">${hw.category}</span>
-                            </div>
-                        </div>
-                        <span class="text-[10px] font-black text-blue-600 shrink-0">解説 ›</span>
-                    `;
-                } else {
-                    row.className = 'p-2 rounded-xl border border-dashed border-slate-300 bg-slate-100/60 flex items-center justify-between text-slate-400';
-                    row.innerHTML = `
-                        <div class="flex items-center gap-2">
-                            <span class="w-8 h-6 rounded-lg bg-slate-200 flex items-center justify-center font-black text-[10px]">Lv${hw.level}</span>
-                            <div>
-                                <span class="font-bold">？？？（進化で解放）</span>
-                                <span class="ml-1 text-[9px] font-bold px-1.5 py-0 rounded border ${hw.badgeClass} opacity-60">${hw.category}</span>
-                            </div>
-                        </div>
-                        <i class="fa-solid fa-lock text-xs"></i>
-                    `;
-                }
-                list.appendChild(row);
-            });
-
-            document.getElementById('unlocked-count-badge').innerText = `${totalUnlocked} / ${HARDWARE_LEVELS.length} 解放`;
-        }
-
-        function triggerGameOver() {
-            isGameOver = true;
-            playGameOverSound();
-            document.getElementById('final-merge-display').innerText = mergeCount.toLocaleString();
-            document.getElementById('final-score-display').innerText = `${score.toLocaleString()} 点`;
-            document.getElementById('final-title-display').innerText = TITLE_RANKS[currentRankIndex].title;
-            document.getElementById('gameover-overlay').classList.remove('hidden');
-        }
-
-        function resetGame() {
-            score = 0;
-            mergeCount = 0;
-            highestLevel = 0;
-            currentRankIndex = 0;
-            comboCount = 0;
-            lastMergeTimestamp = 0;
-            deadLineTimer = 0;
-            isGameOver = false;
-            canDrop = true;
-            dropperX = FIELD_WIDTH / 2;
-
-            document.getElementById('score-val').innerText = '0';
-            document.getElementById('merge-count-val').innerText = '0';
-            document.getElementById('combo-badge').classList.add('hidden');
-            document.getElementById('gameover-overlay').classList.add('hidden');
-
-            currentDropLevel = 0;
-            nextDropLevel = pickNextDropLevel();
-            updateNextBadge();
-            renderEvolutionRoute();
-            renderEncyclopedia();
-            evaluateAndUpdateTitleRank();
-            showHardwareExplanation(0);
-
-            if (runner) Runner.stop(runner);
-            if (render) Render.stop(render);
-            initPhysics();
-        }
-
-        // ============================================================
-        // 8. ポインター（レスポンシブ座標変換対応）＆キーボード操作
-        // ============================================================
-        const wrapperEl = document.getElementById('game-canvas-wrapper');
-
-        function updateDropperXFromClientX(clientX) {
-            const rect = wrapperEl.getBoundingClientRect();
-            const scaleX = FIELD_WIDTH / rect.width;
-            dropperX = (clientX - rect.left) * scaleX;
-        }
-
-        wrapperEl.addEventListener('pointermove', (e) => {
-            if (isGameOver) return;
-            updateDropperXFromClientX(e.clientX);
-        });
-
-        wrapperEl.addEventListener('pointerdown', (e) => {
-            if (isGameOver) return;
-            updateDropperXFromClientX(e.clientX);
-            triggerDrop();
-        });
 
         document.addEventListener('keydown', (e) => {
-            if (isGameOver) return;
-            if (e.key === 'ArrowLeft') nudgeDropper(-24);
-            if (e.key === 'ArrowRight') nudgeDropper(24);
-            if (e.key === ' ' || e.key === 'ArrowDown') {
-                e.preventDefault();
-                triggerDrop();
-            }
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+            if (e.key === 'ArrowRight') nextSlide();
+            if (e.key === 'ArrowLeft') prevSlide();
         });
 
-        // モーダル制御
-        function openHelpModal() {
-            document.getElementById('help-modal').classList.remove('hidden');
-        }
-        function closeHelpModal() {
-            document.getElementById('help-modal').classList.add('hidden');
-        }
-        function openResetDataModal() {
-            document.getElementById('reset-data-modal').classList.remove('hidden');
-        }
-        function closeResetDataModal() {
-            document.getElementById('reset-data-modal').classList.add('hidden');
-        }
-        function confirmResetSavedData() {
-            bestScore = 0;
-            document.getElementById('best-score-val').innerText = '0';
-            HARDWARE_LEVELS.forEach((h, idx) => {
-                h.unlocked = idx === 0;
-            });
-            try {
-                localStorage.removeItem(STORAGE_BEST_KEY);
-                localStorage.removeItem(STORAGE_UNLOCKED_KEY);
-            } catch (e) {}
-            renderEncyclopedia();
-            closeResetDataModal();
+        let touchStartX = 0;
+        let touchStartY = 0;
+        const mainArea = document.getElementById('main-area');
+        mainArea.addEventListener('touchstart', (e) => {
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        }, { passive: true });
+
+        mainArea.addEventListener('touchend', (e) => {
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+            const dx = e.changedTouches[0].screenX - touchStartX;
+            const dy = e.changedTouches[0].screenY - touchStartY;
+            if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                if (dx < 0) nextSlide();
+                else prevSlide();
+            }
+        }, { passive: true });
+
+        document.getElementById('slide-select').addEventListener('change', (e) => {
+            currentSlide = parseInt(e.target.value, 10);
+            updateSlideUI();
+        });
+
+        document.getElementById('fullscreen-btn').addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+        });
+        document.addEventListener('fullscreenchange', () => {
+            const icon = document.getElementById('fullscreen-icon');
+            icon.className = document.fullscreenElement ? 'fa-solid fa-compress text-base' : 'fa-solid fa-expand text-base';
+        });
+
+
+        // ---------- 2. Slide 6: 入力・出力装置タップ解説 ----------
+        const DEVICE_INFO = {
+            keyboard: { type: '入力装置', name: 'キーボード', desc: '文字や数値、ショートカットの命令をコンピュータに入力します。', why: 'タッチタイピングを習得すると、考えをそのまま高速で入力できるようになります！' },
+            mouse: { type: '入力装置', name: 'マウス', desc: '画面上のカーソルを動かし、クリックで選択や操作を入力します。', why: '細かい範囲選択やグラフ作成などの作業を正確にこなせます。' },
+            mic: { type: '入力装置', name: 'マイク', desc: '人の声や音を電気信号に変えてコンピュータに入力します。', why: 'オンライン通話や音声入力、録音に欠かせない装置です。' },
+            camera: { type: '入力装置', name: 'カメラ', desc: '風景や人物の光をとらえ、画像・動画データとして入力します。', why: 'QRコードの読み取りやビデオ会議、観察記録に大活躍します。' },
+            scanner: { type: '入力装置', name: 'スキャナー', desc: '紙のプリントや写真を読み取り、デジタル画像データとして入力します。', why: '紙の資料をデータ化して整理・共有するときにとても便利です。' },
+            button: { type: '入力装置', name: 'ボタン・コントローラー', desc: '押した・動かしたという操作情報をコンピュータに入力します。', why: 'ゲーム機や券売機など、身の回りの多くの情報機器に使われています。' },
+            display: { type: '出力装置', name: 'ディスプレイ（モニター）', desc: '処理した文字・画像・映像を画面に映し出して人に伝えます。', why: 'もっとも身近な出力装置。目と画面を40cm以上離して使うのがコツです。' },
+            speaker: { type: '出力装置', name: 'スピーカー', desc: '音声データを空気の振動（音）に変えて周囲に出力します。', why: '音楽や動画の音声、警告音などをみんなで聞くときに使います。' },
+            printer: { type: '出力装置', name: 'プリンター', desc: '作成した文書や画像を紙に印刷して出力します。', why: 'レポートの提出やポスター掲示など、手元に残したいときに活躍します。' },
+            projector: { type: '出力装置', name: 'プロジェクター', desc: '映像をスクリーンや黒板に大きく拡大して映し出します。', why: 'クラスの発表やプレゼンテーションで全員に情報を見せるのに最適です。' },
+            earphone: { type: '出力装置', name: 'イヤホン・ヘッドホン', desc: '音声を耳元へ直接出力します。', why: '周囲に音を出さずに集中したいときや、語学のリスニングに便利です。' },
+            touchpanel: { type: '入力＋出力の両方！', name: 'タッチパネル画面（スマホ・Chromebook）', desc: '指のタッチを読み取る「入力」と、映像を映す「出力」の2つの役割を1つでこなします！', why: '入力と出力の両方の仕組みを知っていると、最新機器の構造もすぐ理解できます。' }
+        };
+
+        function showDeviceInfo(key) {
+            const d = DEVICE_INFO[key];
+            if (!d) return;
+            const badgeColor = d.type.includes('入力＋出力') ? 'bg-amber-400 text-slate-950' : (d.type === '入力装置' ? 'bg-sky-500 text-white' : 'bg-emerald-500 text-white');
+            document.getElementById('device-detail-box').innerHTML = `
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                    <span class="${badgeColor} text-xs font-black px-2.5 py-0.5 rounded-full">${d.type}</span>
+                    <span class="text-base md:text-lg font-black text-amber-300">${d.name}</span>
+                </div>
+                <p class="text-xs md:text-sm text-slate-100 mb-1">${d.desc}</p>
+                <p class="text-xs text-emerald-300">💡 なぜ知っておくと良いの？：${d.why}</p>
+            `;
         }
 
-        window.onload = () => {
-            loadSavedData();
-            resetGame();
+
+        // ---------- 3. Slide 8: 身の回りの機器比較棒グラフ ----------
+        let deviceCompareChartInstance = null;
+
+        function initDeviceCompareChart() {
+            const ctx = document.getElementById('device-compare-chart');
+            if (!ctx) return;
+            deviceCompareChartInstance = new Chart(ctx.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['スマートフォン', 'タブレット', 'Chromebook', 'デスクトップPC'],
+                    datasets: [
+                        { label: '持ち運びやすさ', data: [95, 80, 75, 10], backgroundColor: '#38bdf8', borderRadius: 8 },
+                        { label: '長文入力・レポート作成のしやすさ', data: [35, 55, 90, 95], backgroundColor: '#2563eb', borderRadius: 8 },
+                        { label: '重い作業（動画編集など）の処理力', data: [55, 60, 65, 98], backgroundColor: '#10b981', borderRadius: 8 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { font: { family: 'Noto Sans JP', weight: 'bold', size: 11 } }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: { display: true, text: '評価イメージ（点）', font: { family: 'Noto Sans JP', weight: 'bold' } }
+                        },
+                        x: {
+                            ticks: { font: { family: 'Noto Sans JP', weight: 'bold', size: 12 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function switchCompareChart(mode) {
+            if (!deviceCompareChartInstance) return;
+            const tabDev = document.getElementById('chart-tab-device');
+            const tabOs = document.getElementById('chart-tab-os');
+
+            if (mode === 'device') {
+                tabDev.className = 'px-4 py-2 rounded-xl bg-blue-600 text-white shadow-sm';
+                tabOs.className = 'px-4 py-2 rounded-xl bg-slate-200 text-slate-700';
+                deviceCompareChartInstance.data.labels = ['スマートフォン', 'タブレット', 'Chromebook', 'デスクトップPC'];
+                deviceCompareChartInstance.data.datasets = [
+                    { label: '持ち運びやすさ', data: [95, 80, 75, 10], backgroundColor: '#38bdf8', borderRadius: 8 },
+                    { label: '長文入力・レポート作成のしやすさ', data: [35, 55, 90, 95], backgroundColor: '#2563eb', borderRadius: 8 },
+                    { label: '重い作業（動画編集など）の処理力', data: [55, 60, 65, 98], backgroundColor: '#10b981', borderRadius: 8 }
+                ];
+            } else {
+                tabOs.className = 'px-4 py-2 rounded-xl bg-blue-600 text-white shadow-sm';
+                tabDev.className = 'px-4 py-2 rounded-xl bg-slate-200 text-slate-700';
+                deviceCompareChartInstance.data.labels = ['Windows (PC)', 'ChromeOS (学校)', 'iOS (iPhone)', 'Android (スマホ)'];
+                deviceCompareChartInstance.data.datasets = [
+                    { label: '起動の速さ・手軽さ', data: [75, 95, 95, 92], backgroundColor: '#f59e0b', borderRadius: 8 },
+                    { label: '仕事・学習ソフトの豊富さ', data: [98, 85, 80, 82], backgroundColor: '#2563eb', borderRadius: 8 }
+                ];
+            }
+            deviceCompareChartInstance.update();
+        }
+
+
+        // ---------- 4. Slide 9: 体験ラボ① 入出力フロー体験 ----------
+        const FLOW_DEMOS = [
+            {
+                inName: 'キーボード', inSub: '文字を入力する',
+                cpuApp: '文書作成ソフト', cpuAct: '漢字変換・レイアウト',
+                outName: 'ディスプレイ', outSub: '画面に文章を表示',
+                explain: '💡 <strong>ポイント：</strong>キーボードで打った電気信号がCPUと文書作成ソフトで文字データに変換され、ディスプレイに表示されます！'
+            },
+            {
+                inName: 'マイク・カメラ', inSub: '声と映像を入力',
+                cpuApp: '通話アプリ', cpuAct: 'データを圧縮・通信',
+                outName: 'スピーカー・画面', outSub: '相手の声と顔を表示',
+                explain: '💡 <strong>ポイント：</strong>マイクとカメラから入力された声や顔をCPUがデータ化して送り、相手の画面やスピーカーへ出力します！'
+            },
+            {
+                inName: 'カメラ・スキャナー', inSub: '画像を取り込む',
+                cpuApp: '写真・編集アプリ', cpuAct: '明るさ・色を補正',
+                outName: 'プリンター', outSub: '紙にきれいに印刷',
+                explain: '💡 <strong>ポイント：</strong>カメラで入力した画像をCPUとアプリできれいに整え、プリンターを使って紙へ出力します！'
+            },
+            {
+                inName: 'ボタン・タッチ画面', inSub: '操作を素早く入力',
+                cpuApp: 'ゲームアプリ', cpuAct: 'キャラの動きを計算',
+                outName: '画面・イヤホン', outSub: '映像と効果音を出力',
+                explain: '💡 <strong>ポイント：</strong>ボタンを押した瞬間にCPUが1秒間に何十回も画面を計算し直し、ディスプレイとイヤホンへ出力しています！'
+            }
+        ];
+
+        function runFlowDemo(idx) {
+            const d = FLOW_DEMOS[idx];
+            document.getElementById('flow-in-name').textContent = d.inName;
+            document.getElementById('flow-in-sub').textContent = d.inSub;
+            document.getElementById('flow-cpu-app').textContent = d.cpuApp;
+            document.getElementById('flow-cpu-act').textContent = d.cpuAct;
+            document.getElementById('flow-out-name').textContent = d.outName;
+            document.getElementById('flow-out-sub').textContent = d.outSub;
+            document.getElementById('flow-explain-box').innerHTML = d.explain;
+
+            for (let i = 0; i < 4; i++) {
+                const btn = document.getElementById(`flow-btn-${i}`);
+                btn.className = (i === idx)
+                    ? 'card-interactive bg-blue-600 text-white rounded-xl p-3 shadow-sm'
+                    : 'card-interactive bg-slate-100 text-slate-800 border-2 border-slate-300 rounded-xl p-3';
+            }
+        }
+
+
+        // ---------- 5. Slide 10: 体験ラボ② PC性能＆快適度シミュレーター ----------
+        let simLoadChartInstance = null;
+
+        function initSimLoadChart() {
+            const ctx = document.getElementById('sim-load-chart');
+            if (!ctx) return;
+            const appCounts = ['1個', '3個', '5個', '7個', '9個', '11個', '13個', '15個'];
+            simLoadChartInstance = new Chart(ctx.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: appCounts,
+                    datasets: [
+                        {
+                            label: '現在のCPU設定での負荷(%)',
+                            data: [],
+                            borderColor: '#2563eb',
+                            backgroundColor: 'rgba(37, 99, 235, 0.14)',
+                            borderWidth: 3,
+                            tension: 0.25,
+                            fill: true
+                        },
+                        {
+                            label: '限界ライン (85%)',
+                            data: [85, 85, 85, 85, 85, 85, 85, 85],
+                            borderColor: '#ef4444',
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 150 },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { font: { family: 'Noto Sans JP', size: 10, weight: 'bold' } }
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, max: 100, ticks: { font: { size: 10, weight: 'bold' } } },
+                        x: { ticks: { font: { size: 10, weight: 'bold' } } }
+                    }
+                }
+            });
+        }
+
+        function setPcPreset(cpu, apps, dataW) {
+            document.getElementById('sim-cpu-slider').value = cpu;
+            document.getElementById('sim-app-slider').value = apps;
+            document.getElementById('sim-data-slider').value = dataW;
+            updatePcSim();
+        }
+
+        function updatePcSim() {
+            const cpu = parseInt(document.getElementById('sim-cpu-slider').value, 10);
+            const apps = parseInt(document.getElementById('sim-app-slider').value, 10);
+            const dataW = parseInt(document.getElementById('sim-data-slider').value, 10);
+
+            document.getElementById('sim-cpu-label').innerText = `レベル ${cpu}`;
+            document.getElementById('sim-app-label').innerText = `${apps} 個`;
+            document.getElementById('sim-data-label').innerText = `重さ ${dataW}`;
+
+            const calcLoad = (c, a, d) => {
+                const raw = ((a * 5.2) + (d * 6.5)) / (0.45 + c * 0.16);
+                return Math.min(100, Math.max(8, Math.round(raw)));
+            };
+
+            const load = calcLoad(cpu, apps, dataW);
+            const comfort = Math.max(5, 100 - Math.round(load * 0.88));
+            const waitSec = (0.1 + Math.pow(load / 38, 2.2) * 0.35).toFixed(1);
+
+            document.getElementById('sim-cpu-load').textContent = `${load}%`;
+            document.getElementById('sim-comfort-score').textContent = `${comfort}点`;
+            document.getElementById('sim-wait-sec').textContent = `${waitSec}秒`;
+
+            const fan = document.getElementById('sim-cpu-fan');
+            const flow = document.getElementById('sim-flow-line');
+            fan.style.animationDuration = `${Math.max(0.4, 4.5 - (load / 25)).toFixed(2)}s`;
+            flow.style.animationDuration = `${Math.min(2.5, 0.35 + (load / 55)).toFixed(2)}s`;
+
+            const banner = document.getElementById('sim-status-banner');
+            const rank = document.getElementById('sim-rank-label');
+            if (load <= 55) {
+                banner.innerText = `🚀 サクサク快適！CPUに余裕があり、ストレスなく作業できます！`;
+                banner.className = 'bg-emerald-500/20 border border-emerald-400 text-emerald-200 text-xs md:text-sm font-bold px-3 py-2 rounded-xl text-center';
+                rank.textContent = 'サクサク！';
+                rank.setAttribute('fill', '#86efac');
+            } else if (load <= 84) {
+                banner.innerText = `⚠️ 少し重くなってきました！使わないタブやアプリを閉じると軽くなります。`;
+                banner.className = 'bg-amber-500/20 border border-amber-400 text-amber-200 text-xs md:text-sm font-bold px-3 py-2 rounded-xl text-center';
+                rank.textContent = 'やや重い';
+                rank.setAttribute('fill', '#fde047');
+            } else {
+                banner.innerText = `🥵 負荷オーバー！処理が追いつかず固まりやすい状態です。アプリを減らそう！`;
+                banner.className = 'bg-rose-500/25 border border-rose-400 text-rose-200 text-xs md:text-sm font-bold px-3 py-2 rounded-xl text-center';
+                rank.textContent = 'カクカク…';
+                rank.setAttribute('fill', '#fda4af');
+            }
+
+            if (simLoadChartInstance) {
+                simLoadChartInstance.data.datasets[0].data = [1, 3, 5, 7, 9, 11, 13, 15].map(a => calcLoad(cpu, a, dataW));
+                simLoadChartInstance.update();
+            }
+        }
+
+        ['sim-cpu-slider', 'sim-app-slider', 'sim-data-slider'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('input', updatePcSim);
+        });
+
+
+        // ---------- 6. Slide 11: 理解度チェック（1問ずつ出題・4択クイズ） ----------
+        const QUIZ_DATA = [
+            {
+                q: 'Q1. コンピュータ本体や周辺装置など、目で見て触れる機器全体のことを何といいますか？',
+                options: ['ハードウェア', 'ソフトウェア', 'インターネット', '基本ソフト(OS)'],
+                correct: 0,
+                explain: '正解は「ハードウェア」です！キーボードやディスプレイ、CPUなど物理的に触れる装置のことです。'
+            },
+            {
+                q: 'Q2. コンピュータ本体の中心にあり、計算や制御を行う「司令塔（頭脳）」にあたる装置はどれですか？',
+                options: ['スキャナー', 'CPU（中央演算処理装置）', 'プロジェクター', 'スピーカー'],
+                correct: 1,
+                explain: '正解は「CPU」です！入力されたデータをもとに計算・判断し、各装置へ命令を出します。'
+            },
+            {
+                q: 'Q3. 次のうち、処理した結果を人に伝える「出力装置」はどれですか？',
+                options: ['キーボード', 'マイク', 'マウス', 'ディスプレイ'],
+                correct: 3,
+                explain: '正解は「ディスプレイ」です！キーボード・マイク・マウスは情報を入れる「入力装置」です。'
+            },
+            {
+                q: 'Q4. パソコンやスマホを起動すると最初に動き出し、全体を管理する土台のソフトウェア（WindowsやChromeOSなど）を何といいますか？',
+                options: ['アプリケーションソフト', '周辺装置', '基本ソフトウェア（OS）', '入力装置'],
+                correct: 2,
+                explain: '正解は「基本ソフトウェア（OS）」です！OSという土台の上で、さまざまなアプリが動きます。'
+            }
+        ];
+
+        let quizState = {
+            current: 0,
+            score: 0,
+            answered: false
+        };
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            if (!container) return;
+            const total = QUIZ_DATA.length;
+
+            if (quizState.current >= total) {
+                container.innerHTML = `
+                    <div class="quiz-enter bg-gradient-to-br from-slate-900 to-blue-950 text-white rounded-2xl p-8 text-center space-y-5 shadow-xl">
+                        <div class="text-5xl">🏆</div>
+                        <h3 class="text-2xl sm:text-3xl font-black text-amber-400">全${total}問終了！結果発表</h3>
+                        <div class="text-4xl sm:text-5xl font-black">
+                            ${quizState.score} <span class="text-xl text-slate-300">/ ${total} 問正解</span>
+                        </div>
+                        <p class="text-sm text-slate-200 max-w-md mx-auto font-bold">
+                            ${quizState.score === total ? 'パーフェクト！情報機器のしくみとソフトウェアの役割をばっちりマスターしました！' : 'お疲れさまでした！間違えた問題は前のスライドに戻って確認しよう。'}
+                        </p>
+                        <button type="button" onclick="resetQuiz()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-6 py-3 rounded-xl transition shadow-lg">
+                            <i class="fa-solid fa-rotate-right mr-2"></i>もういちど挑戦する
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const qObj = QUIZ_DATA[quizState.current];
+            const progress = (quizState.current / total) * 100;
+            const labels = ['A', 'B', 'C', 'D'];
+
+            container.innerHTML = `
+                <div class="quiz-enter space-y-4">
+                    <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-slate-600">
+                        <span>第 ${quizState.current + 1} 問 / 全 ${total} 問</span>
+                        <span>現在の正解数：${quizState.score} 問</span>
+                    </div>
+                    <div class="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                        <div class="bg-blue-600 h-full transition-all duration-300" style="width: ${progress}%"></div>
+                    </div>
+
+                    <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-5 space-y-4">
+                        <h3 class="font-black text-slate-900 text-base sm:text-lg leading-relaxed">
+                            ${qObj.q}
+                        </h3>
+
+                        <div class="grid grid-cols-1 gap-2.5" id="quizBtnGroup">
+                            ${qObj.options.map((opt, i) => `
+                                <button type="button" onclick="answerQuiz(${i})" class="text-left bg-white hover:bg-blue-50 border-2 border-slate-200 hover:border-blue-400 rounded-xl p-3.5 font-bold text-sm sm:text-base text-slate-800 transition flex items-center gap-3 card-interactive">
+                                    <span class="w-7 h-7 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center text-xs font-black shrink-0">${labels[i]}</span>
+                                    <span>${opt}</span>
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <div id="quizFeedback" class="hidden p-4 rounded-xl text-xs sm:text-sm font-bold leading-relaxed"></div>
+
+                        <div id="quizNextArea" class="hidden text-right">
+                            <button type="button" onclick="nextQuizQuestion()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition shadow">
+                                ${quizState.current + 1 < total ? '次の問題へ →' : '結果を見る →'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function answerQuiz(selectedIdx) {
+            if (quizState.answered) return;
+            quizState.answered = true;
+
+            const qObj = QUIZ_DATA[quizState.current];
+            const isCorrect = selectedIdx === qObj.correct;
+            if (isCorrect) quizState.score++;
+
+            const btns = document.querySelectorAll('#quizBtnGroup button');
+            btns.forEach((b, idx) => {
+                b.disabled = true;
+                if (idx === qObj.correct) {
+                    b.className = 'text-left bg-emerald-500 text-white border-2 border-emerald-600 rounded-xl p-3.5 font-bold text-sm sm:text-base flex items-center gap-3';
+                } else if (idx === selectedIdx && !isCorrect) {
+                    b.className = 'text-left bg-rose-500 text-white border-2 border-rose-600 rounded-xl p-3.5 font-bold text-sm sm:text-base flex items-center gap-3';
+                } else {
+                    b.classList.add('opacity-40');
+                }
+            });
+
+            const fb = document.getElementById('quizFeedback');
+            fb.classList.remove('hidden');
+            if (isCorrect) {
+                playSound(880, 'triangle', 0.2);
+                fb.className = 'p-4 rounded-xl text-xs sm:text-sm font-bold leading-relaxed bg-emerald-100 text-emerald-900 border border-emerald-300';
+                fb.innerHTML = `⭕ 大正解！ ${qObj.explain}`;
+            } else {
+                playSound(220, 'sawtooth', 0.2);
+                fb.className = 'p-4 rounded-xl text-xs sm:text-sm font-bold leading-relaxed bg-rose-100 text-rose-900 border border-rose-300';
+                fb.innerHTML = `❌ 残念！ ${qObj.explain}`;
+            }
+
+            document.getElementById('quizNextArea').classList.remove('hidden');
+        }
+
+        function nextQuizQuestion() {
+            playSound(600);
+            quizState.current++;
+            quizState.answered = false;
+            renderQuiz();
+        }
+
+        function resetQuiz() {
+            playSound(650);
+            quizState = { current: 0, score: 0, answered: false };
+            renderQuiz();
+        }
+
+
+        // ---------- 7. Slide 12: セルフチェックリスト ----------
+        function toggleCheckItem(btn) {
+            playSound(620);
+            const icon = btn.querySelector('.check-icon');
+            const isChecked = btn.classList.contains('border-emerald-500');
+            if (isChecked) {
+                btn.classList.remove('border-emerald-500', 'bg-emerald-50', 'text-emerald-950');
+                btn.classList.add('border-slate-300', 'bg-white', 'text-slate-800');
+                icon.className = 'fa-regular fa-square text-xl text-slate-400 check-icon';
+            } else {
+                btn.classList.remove('border-slate-300', 'bg-white', 'text-slate-800');
+                btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-950');
+                icon.className = 'fa-solid fa-square-check text-xl text-emerald-600 check-icon';
+            }
+        }
+
+
+        // ---------- 初期化処理 ----------
+        window.onload = function() {
+            renderQuiz();
+            updateSlideUI();
         };
     </script>
 </body>
